@@ -290,55 +290,7 @@ fun EditorScreen(
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Optimization switch row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // weight(1f): the label takes the remaining space and wraps,
-                        // instead of pushing the Switch off-screen.
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Speed,
-                                contentDescription = null,
-                                tint = if (editorViewModel.isOptimizationEnabled) CppThemePrimary else CppThemeTextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Recursion to Loop Optimizer",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = CppThemeTextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Rewrites recursive functions into loops with AST proof",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CppThemeTextTertiary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Switch(
-                            checked = editorViewModel.isOptimizationEnabled,
-                            onCheckedChange = { editorViewModel.isOptimizationEnabled = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = CppThemePrimary,
-                                uncheckedThumbColor = CppThemeTextSecondary,
-                                uncheckedTrackColor = CppThemeSurfaceMuted,
-                                uncheckedBorderColor = CppThemeTextTertiary
-                            )
-                        )
-                    }
+
 
                     // Action Buttons Row: Separate Analyze and Optimize
                     Row(
