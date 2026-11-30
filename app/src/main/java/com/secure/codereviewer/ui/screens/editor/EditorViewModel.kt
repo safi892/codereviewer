@@ -60,6 +60,8 @@ class EditorViewModel : ViewModel() {
     var lastExplanation by mutableStateOf<String?>(null)
     var lastCommentedCode by mutableStateOf<String?>(null)
     var needsReview by mutableStateOf(false)
+    /** Full response kept so the results sheet can open a payload with function arrays. */
+    var lastAnalysisResponse by mutableStateOf<AnalyzeResponse?>(null)
 
     // --- Results View State (Tabs: 0 = Explanation, 1 = Commented Code, 2 = Optimized Code) ---
     var selectedResultTab by mutableStateOf(0)
@@ -147,6 +149,7 @@ class EditorViewModel : ViewModel() {
         analysisError = null
         lastExplanation = null
         lastCommentedCode = null
+        lastAnalysisResponse = null
         optimizationResult = null
         setContentFromViewModel(content)
     }
@@ -198,6 +201,7 @@ class EditorViewModel : ViewModel() {
         analysisError = null
         lastExplanation = null
         lastCommentedCode = null
+        lastAnalysisResponse = null
         optimizationResult = null
         currentSuggestedFix = null
         validationMessage = null
@@ -215,6 +219,7 @@ class EditorViewModel : ViewModel() {
         analysisError = null
         lastExplanation = null
         lastCommentedCode = null
+        lastAnalysisResponse = null
         optimizationResult = null
 
         val code = currentContent
@@ -247,7 +252,8 @@ class EditorViewModel : ViewModel() {
 
                 lastExplanation = result.explanation
                 lastCommentedCode = result.commented_code
-                needsReview = result.needs_review
+                lastAnalysisResponse = result
+                needsReview = result.needs_review == true
                 optimizationResult = opt
 
                 selectedResultTab = 0

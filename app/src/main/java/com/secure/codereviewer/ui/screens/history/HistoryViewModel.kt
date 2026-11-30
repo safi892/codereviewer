@@ -22,7 +22,11 @@ data class HistoryUiItem(
     val source: String?,
     val inputCode: String,
     val commentedCode: String,
-    val explanation: String
+    val explanation: String,
+    val optimizedCode: String? = null,
+    val optimizationVerified: Boolean = false,
+    val speedup: Double = 0.0,
+    val optimizationNote: String? = null
 )
 
 class HistoryViewModel : ViewModel() {
@@ -115,7 +119,11 @@ class HistoryViewModel : ViewModel() {
             source = entry.source,
             inputCode = entry.input_code,
             commentedCode = entry.commented_code,
-            explanation = entry.explanation
+            explanation = entry.explanation,
+            optimizedCode = entry.optimized_code,
+            optimizationVerified = entry.optimization_verified ?: false,
+            speedup = entry.speedup ?: 0.0,
+            optimizationNote = entry.optimization_note
         )
     }
 

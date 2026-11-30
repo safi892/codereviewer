@@ -40,13 +40,34 @@ These three are practical recipes. Read 17 → 18 → 19 if you want to add a fe
 | 18 | [Adding a new screen](guide/18-adding-a-new-screen.md) | `Screen` enum, `when` branch, navigation, data passing, back handling, previews |
 | 19 | [New UI with API data](guide/19-ui-with-api-data.md) | Async dropdowns, searchable dropdowns, loading/error/empty states, forms, dialogs, accessibility |
 
+### Research notes
+
+| # | Chapter | What it covers |
+|---|---------|----------------|
+| 20 | [Function-level breakdown: research and design](guide/20-function-level-breakdown-research.md) | Feasibility of a per-function documentation view, backed by a real 110-line example, with a functionality inventory and phased roadmap |
+
+### Deep-dive reference (code, UI, screens, APIs)
+
+Chapters 21–24 are reference manuals rather than a linear story. Use them when you are building or reviewing something specific.
+
+| # | Chapter | What it answers |
+|---|---------|-----------------|
+| 21 | [Design system & UI cookbook](guide/21-design-system-and-ui-cookbook.md) | Every colour/text/spacing token, the full component catalogue, layouts, states, accessibility and the design review checklist |
+| 22 | [Screen anatomy atlas](guide/22-screen-anatomy-atlas.md) | Per-screen route, state, layout, code pattern, API touchpoints, failure modes and “where do I change X?” |
+| 23 | [API reference in depth](guide/23-api-reference-deep-dive.md) | Every endpoint, DTO field, error path, compatibility rule, curl recipe and security fix |
+| 24 | [Code style & patterns](guide/24-code-style-and-patterns.md) | Package layout, naming, composable/state/modifier rules, coroutines, testing, performance patterns and an honest smell inventory |
+
 ### Suggested reading paths
 
 - **Total beginner:** 01 → 02 → 03 → 04 → 05 → 13 → 06 → 07 → 08 → 09 → 10 → 11 → 12 → 14 → 15 → 16
 - **Android developer, new to this repo:** 01 → 03 → 04 → 13 → 06 → 07 → 16
 - **Just need to change something:** [16 — Code map](guide/16-code-map.md) → the relevant chapter
 - **Building a new feature (API + screen + UI):** 07 → 17 → 18 → 19
-- **Reviewing quality/security:** 07 → 08 → 14
+- **Designing or restyling UI:** 11 → 21 → 22
+- **Touching networking or contracts:** 07 → 17 → 23
+- **Writing/reviewing code:** 02 → 10 → 24
+- **Planning the per-function documentation view:** 06 → 19 → 20
+- **Reviewing quality/security:** 07 → 08 → 14 → 23 (section 10)
 
 ---
 
@@ -76,4 +97,4 @@ These three are practical recipes. Read 17 → 18 → 19 if you want to add a fe
 
 ---
 
-*Generated from the source at commit `02f416e` (branch `main`).*
+*Generated from the source at commit `667774f` (branch `main`), with later uncommitted work on the per-function reader and splash title.*

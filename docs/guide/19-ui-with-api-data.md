@@ -1,6 +1,6 @@
 # 19 — New UI with API data
 
-[← Previous: Adding a new screen](18-adding-a-new-screen.md) · [Index](../README.md)
+[← Previous: Adding a new screen](18-adding-a-new-screen.md) · [Index](../README.md) · [Next: Function-level breakdown research →](20-function-level-breakdown-research.md)
 
 This chapter is the UI half of the previous two: how to turn API data into polished, robust Compose UI. The running example is an **async dropdown** (options loaded from the server), then the same patterns applied to forms, dialogs, snackbars and lists.
 
@@ -722,4 +722,4 @@ Test once with **TalkBack** enabled (`Settings → Accessibility`). A dropdown t
 
 ---
 
-[← Previous: Adding a new screen](18-adding-a-new-screen.md) · [Index](../README.md)
+[← Previous: Adding a new screen](18-adding-a-new-screen.md) · [Index](../README.md) · [Next: Function-level breakdown research →](20-function-level-breakdown-research.md)

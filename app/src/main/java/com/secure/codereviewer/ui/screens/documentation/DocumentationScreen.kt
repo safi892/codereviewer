@@ -2,33 +2,40 @@ package com.secure.codereviewer.ui.screens.documentation
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.secure.codereviewer.ui.theme.*
+
+/**
+ * Set to false to remove the "Functions" tab from this screen.
+ *
+ * "Functions" is deliberately the last tab, so hiding it does not shift the
+ * indices of Overview / Explanation / Code.
+ */
+private const val SHOW_FUNCTIONS_TAB = false
+
+/**
+ * Set to false to turn off tappable function calls.
+ *
+ * Off means: no underline on function names in Overview/Code, no tap handling,
+ * and no bottom sheet with the function's code. The code renders exactly like
+ * plain monospace text. This is independent of [SHOW_FUNCTIONS_TAB].
+ */
+private const val SHOW_CALLABLE_CALLS = false
 
 /**
  * DocumentationScreen:
@@ -39,21 +46,40 @@ import com.secure.codereviewer.ui.theme.*
  * - Quick copy actions for individual sections or full report.
  * - One-tap action to return to the editor with the chosen code loaded.
  */
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentationScreen(
-    explanation: String,
-    commentedCode: String,
-    optimizedCode: String? = null,
-    optimizationVerified: Boolean = false,
-    speedup: Double = 0.0,
-    optimizationNote: String? = null,
-    fileName: String = "analysis.cpp",
+    payload: DocumentationPayload,
     onBack: UnitCallback,
     onOpenInEditor: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+
+    // Unpack once so the rest of the screen stays unchanged and readable.
+    val explanation = payload.explanation
+    val commentedCode = payload.commentedCode
+    val optimizedCode = payload.optimizedCode
+    val optimizationVerified = payload.optimizationVerified
+    val speedup = payload.speedup
+    val optimizationNote = payload.optimizationNote
+    val fileName = payload.fileName
+
+    // Function names known to the backend. Empty for history rows and old
+    // servers, which makes the Code tab render plain text exactly as before.
+    val callableNames = remember(payload) {
+        (payload.analysisFunctions.map { it.name } +
+            payload.optimizationFunctions.map { it.name }).toSet()
+    }
+
+    // Set when the user taps a call in the Code tab. The sheet looks the name
+    // up in the analysis array, which is the one that carries the Doxygen block.
+    var callPopupName by remember { mutableStateOf<String?>(null) }
+    val popupAnalysis = remember(callPopupName, payload.analysisFunctions) {
+        callPopupName?.let { name -> payload.analysisFunctions.firstOrNull { it.name == name } }
+    }
 
     val hasOptimization = !optimizedCode.isNullOrBlank()
     val hasCommentedCode = commentedCode.isNotBlank()
@@ -70,8 +96,34 @@ fun DocumentationScreen(
         }
     }
 
-    val tabs = remember { listOf("Overview", "Explanation", "Code") }
+    val tabs = remember(SHOW_FUNCTIONS_TAB) {
+        buildList {
+            add("Overview")
+            add("Explanation")
+            add("Code")
+            if (SHOW_FUNCTIONS_TAB) add("Functions")
+        }
+    }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+
+    // Calls are tappable whenever the feature is enabled AND the code on screen
+    // is the ORIGINAL commented code. Comparing the actual strings is more
+    // reliable than repeating the toggle logic: it still works when optimization
+    // produced identical code and the Optimized/Original chips are hidden.
+    val isShowingCommentedCode = SHOW_CALLABLE_CALLS &&
+        commentedCode.isNotBlank() &&
+        activeCode == commentedCode
+
+    if (SHOW_CALLABLE_CALLS) {
+        callPopupName?.let { name ->
+            FunctionDetailSheet(
+                name = name,
+                analysis = popupAnalysis,
+                onDismiss = { callPopupName = null },
+                onOpenInEditor = onOpenInEditor
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -148,11 +200,14 @@ fun DocumentationScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            // Primary Navigation Tabs directly under top app bar (clean & modern)
-            TabRow(
+            // A scrollable row keeps every label on one line. The fixed-width
+            // TabRow squeezed "Explanation" and "Functions" into two lines on
+            // narrow phones.
+            ScrollableTabRow(
                 selectedTabIndex = selectedTabIndex,
                 containerColor = CppThemeSurface,
                 contentColor = CppThemePrimary,
+                edgePadding = 12.dp,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
@@ -171,7 +226,9 @@ fun DocumentationScreen(
                                 text = label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (selectedTabIndex == index) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selectedTabIndex == index) CppThemePrimary else CppThemeTextSecondary
+                                color = if (selectedTabIndex == index) CppThemePrimary else CppThemeTextSecondary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     )
@@ -196,18 +253,30 @@ fun DocumentationScreen(
                         speedup = speedup,
                         bothAvailable = bothAvailable,
                         isViewingCommented = isViewingCommented,
-                        onToggleCodeView = { isViewingCommented = it }
+                        onToggleCodeView = { isViewingCommented = it },
+                        enableCalls = isShowingCommentedCode,
+                        callableNames = callableNames,
+                        onCallClick = { callPopupName = it }
                     )
                     1 -> ExplanationTabView(explanation = explanation)
-                    2 -> CodeOnlyTabView(
+                    2 -> CodeTabView(
                         code = activeCode,
                         hasOptimization = hasOptimization,
                         optimizationVerified = optimizationVerified,
                         speedup = speedup,
                         bothAvailable = bothAvailable,
                         isViewingCommented = isViewingCommented,
-                        onToggleCodeView = { isViewingCommented = it }
+                        onToggleCodeView = { isViewingCommented = it },
+                        enableCalls = isShowingCommentedCode,
+                        callableNames = callableNames,
+                        onCallClick = { callPopupName = it }
                     )
+                    3 -> if (SHOW_FUNCTIONS_TAB) {
+                        FunctionsTabView(
+                            payload = payload,
+                            onOpenInEditor = onOpenInEditor
+                        )
+                    }
                 }
             }
 
@@ -245,370 +314,3 @@ fun DocumentationScreen(
 }
 
 typealias UnitCallback = () -> Unit
-
-/**
- * Tab 0: Overview (Web-Style Stacked View)
- * Displays Explanation first at the top, then C++ Code block right underneath.
- * Clean, light-themed developer card styling.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun OverviewTabView(
-    explanation: String,
-    activeCode: String,
-    hasOptimization: Boolean,
-    optimizationVerified: Boolean,
-    speedup: Double,
-    bothAvailable: Boolean,
-    isViewingCommented: Boolean,
-    onToggleCodeView: (Boolean) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Section 1: Explanation
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Description,
-                        contentDescription = null,
-                        tint = CppThemePrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Explanation",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = CppThemeTextPrimary
-                    )
-                }
-                DocCopyButton(textToCopy = explanation, label = "Copy")
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                color = CppThemeSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, CppThemeDivider),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = explanation.ifBlank { "No explanation generated for this snippet." },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CppThemeTextPrimary,
-                    lineHeight = 24.sp,
-                    modifier = Modifier.padding(18.dp)
-                )
-            }
-        }
-
-        // Section 2: Code block (Light-themed developer code card)
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Code,
-                        contentDescription = null,
-                        tint = CppThemePrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (hasOptimization && !isViewingCommented) "Optimized C++" else "Commented C++",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = CppThemeTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (hasOptimization && !isViewingCommented && optimizationVerified) {
-                        Surface(
-                            color = CppThemeSuccessSubtle,
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, CppThemeSuccess.copy(alpha = 0.25f))
-                        ) {
-                            Text(
-                                text = if (speedup > 1.0) "⚡ ${speedup}x" else "✓ Verified",
-                                color = CppThemeSuccess,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                DocCopyButton(textToCopy = activeCode, label = "Copy")
-            }
-
-            if (bothAvailable) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FilterChip(
-                        selected = !isViewingCommented,
-                        onClick = { onToggleCodeView(false) },
-                        label = { Text("⚡ Optimized Code", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CppThemePrimarySubtle,
-                            selectedLabelColor = CppThemePrimary
-                        )
-                    )
-                    FilterChip(
-                        selected = isViewingCommented,
-                        onClick = { onToggleCodeView(true) },
-                        label = { Text("📝 Original Commented", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = CppThemePrimarySubtle,
-                            selectedLabelColor = CppThemePrimary
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            Surface(
-                color = CppThemeSurfaceMuted,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, CppThemeDivider),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = activeCode.ifBlank { "// No code available." },
-                    color = CppThemeTextPrimary,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.5.sp,
-                    lineHeight = 20.sp,
-                    modifier = Modifier
-                        .padding(18.dp)
-                        .horizontalScroll(rememberScrollState())
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-/**
- * Tab 1: Detailed Explanation Only View
- */
-@Composable
-private fun ExplanationTabView(explanation: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Description,
-                    contentDescription = null,
-                    tint = CppThemePrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "Detailed Explanation",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CppThemeTextPrimary
-                )
-            }
-            DocCopyButton(textToCopy = explanation, label = "Copy")
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Surface(
-            color = CppThemeSurface,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, CppThemeDivider),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = explanation.ifBlank { "No explanation generated for this snippet." },
-                style = MaterialTheme.typography.bodyMedium,
-                color = CppThemeTextPrimary,
-                lineHeight = 24.sp,
-                modifier = Modifier.padding(18.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-    }
-}
-
-/**
- * Tab 2: Code Only View (Light Theme)
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CodeOnlyTabView(
-    code: String,
-    hasOptimization: Boolean,
-    optimizationVerified: Boolean,
-    speedup: Double,
-    bothAvailable: Boolean,
-    isViewingCommented: Boolean,
-    onToggleCodeView: (Boolean) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f, fill = false),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Code,
-                    contentDescription = null,
-                    tint = CppThemePrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (hasOptimization && !isViewingCommented) "Optimized C++" else "Commented C++",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = CppThemeTextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (hasOptimization && !isViewingCommented && optimizationVerified) {
-                    Surface(
-                        color = CppThemeSuccessSubtle,
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, CppThemeSuccess.copy(alpha = 0.25f))
-                    ) {
-                        Text(
-                            text = if (speedup > 1.0) "⚡ ${speedup}x" else "✓ Verified",
-                            color = CppThemeSuccess,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            DocCopyButton(textToCopy = code, label = "Copy")
-        }
-
-        if (bothAvailable) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                FilterChip(
-                    selected = !isViewingCommented,
-                    onClick = { onToggleCodeView(false) },
-                    label = { Text("⚡ Optimized Code", fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CppThemePrimarySubtle,
-                        selectedLabelColor = CppThemePrimary
-                    )
-                )
-                FilterChip(
-                    selected = isViewingCommented,
-                    onClick = { onToggleCodeView(true) },
-                    label = { Text("📝 Original Commented", fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CppThemePrimarySubtle,
-                        selectedLabelColor = CppThemePrimary
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Surface(
-            color = CppThemeSurfaceMuted,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, CppThemeDivider),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = code.ifBlank { "// No code available." },
-                color = CppThemeTextPrimary,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.5.sp,
-                lineHeight = 20.sp,
-                modifier = Modifier
-                    .padding(18.dp)
-                    .horizontalScroll(rememberScrollState())
-            )
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-    }
-}
-
-/**
- * Tactile copy button with toast feedback.
- * Guaranteed never to wrap or squish vertically.
- */
-@Composable
-private fun DocCopyButton(textToCopy: String, label: String = "Copy") {
-    val clipboardManager = LocalClipboardManager.current
-    val context = LocalContext.current
-
-    OutlinedButton(
-        onClick = {
-            if (textToCopy.isNotBlank()) {
-                clipboardManager.setText(AnnotatedString(textToCopy))
-                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
-            }
-        },
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, CppThemeDivider),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = CppThemeTextPrimary),
-        modifier = Modifier.height(32.dp)
-    ) {
-        Icon(
-            Icons.Outlined.ContentCopy,
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
-            tint = CppThemeTextSecondary
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}

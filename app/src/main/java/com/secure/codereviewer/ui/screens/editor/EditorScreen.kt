@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.secure.codereviewer.ui.screens.documentation.DocumentationPayload
 import com.secure.codereviewer.ui.theme.*
 import com.secure.codereviewer.util.EditorSetup
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -72,7 +73,7 @@ fun EditorScreen(
     initialFileName: String? = null,
     initialContentKey: Int = 0,
     onInitialContentConsumed: () -> Unit = {},
-    onOpenDocumentation: ((explanation: String, commentedCode: String, optCode: String?, optVerified: Boolean, speedup: Double, optNote: String?, fileName: String) -> Unit)? = null
+    onOpenDocumentation: ((DocumentationPayload) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val resolver = context.contentResolver
@@ -304,13 +305,10 @@ fun EditorScreen(
                                 editorViewModel.optimizeCurrentCode { opt ->
                                     if (onOpenDocumentation != null) {
                                         onOpenDocumentation(
-                                            opt.explanation,
-                                            opt.code,
-                                            opt.code,
-                                            opt.verified,
-                                            opt.speedup,
-                                            opt.note,
-                                            editorViewModel.currentFileName
+                                            DocumentationPayload.fromOptimization(
+                                                opt,
+                                                editorViewModel.currentFileName
+                                            )
                                         )
                                     } else {
                                         editorViewModel.showResultsSheet = true
@@ -366,19 +364,12 @@ fun EditorScreen(
                                 editorViewModel.syncFromEditor(editorRef?.text?.toString())
                                 editorViewModel.analyzeCurrentCode { result, opt ->
                                     if (onOpenDocumentation != null) {
-                                        val finalExplanation = if (result.explanation.isNotBlank()) {
-                                            result.explanation
-                                        } else {
-                                            opt?.explanation ?: ""
-                                        }
                                         onOpenDocumentation(
-                                            finalExplanation,
-                                            result.commented_code,
-                                            opt?.code,
-                                            opt?.verified ?: false,
-                                            opt?.speedup ?: 0.0,
-                                            opt?.note,
-                                            editorViewModel.currentFileName
+                                            DocumentationPayload.fromAnalysis(
+                                                result,
+                                                opt,
+                                                editorViewModel.currentFileName
+                                            )
                                         )
                                     } else {
                                         editorViewModel.showResultsSheet = true
@@ -571,7 +562,7 @@ private fun SyntaxValidationBar(
 private fun ResultsInspectionSheet(
     viewModel: EditorViewModel,
     onClose: () -> Unit,
-    onOpenDocumentation: ((explanation: String, commentedCode: String, optCode: String?, optVerified: Boolean, speedup: Double, optNote: String?, fileName: String) -> Unit)? = null
+    onOpenDocumentation: ((DocumentationPayload) -> Unit)? = null
 ) {
     val opt = viewModel.optimizationResult
     val hasOpt = opt != null && (opt.changed || opt.code.isNotBlank())
@@ -621,13 +612,16 @@ private fun ResultsInspectionSheet(
                     IconButton(onClick = {
                         onClose()
                         onOpenDocumentation(
-                            viewModel.lastExplanation ?: "",
-                            viewModel.lastCommentedCode ?: "",
-                            viewModel.optimizationResult?.code,
-                            viewModel.optimizationResult?.verified ?: false,
-                            viewModel.optimizationResult?.speedup ?: 0.0,
-                            viewModel.optimizationResult?.note,
-                            viewModel.currentFileName
+                            DocumentationPayload.fromAnalysis(
+                                viewModel.lastAnalysisResponse
+                                    ?: com.secure.codereviewer.data.api.AnalyzeResponse(
+                                        input_code = "",
+                                        commented_code = viewModel.lastCommentedCode ?: "",
+                                        explanation = viewModel.lastExplanation ?: ""
+                                    ),
+                                viewModel.optimizationResult,
+                                viewModel.currentFileName
+                            )
                         )
                     }) {
                         Icon(

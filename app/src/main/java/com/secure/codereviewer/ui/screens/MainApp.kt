@@ -12,11 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.secure.codereviewer.data.local.AuthStorage
 import com.secure.codereviewer.ui.components.AppBottomNavigation
 import com.secure.codereviewer.ui.screens.codeinput.CodeInputScreen
 import com.secure.codereviewer.ui.screens.dashboard.DashboardScreen
+import com.secure.codereviewer.ui.screens.documentation.DocumentationPayload
 import com.secure.codereviewer.ui.screens.documentation.DocumentationScreen
 import com.secure.codereviewer.ui.screens.editor.EditorScreen
 import com.secure.codereviewer.ui.screens.history.HistoryScreen
@@ -51,13 +53,9 @@ fun CodeReviewerApp() {
     var pendingEditorFileName by remember { mutableStateOf<String?>(null) }
     var pendingEditorContentKey by remember { mutableIntStateOf(0) }
 
-    var pendingDocExplanation by remember { mutableStateOf("") }
-    var pendingDocCommentedCode by remember { mutableStateOf("") }
-    var pendingDocOptimizedCode by remember { mutableStateOf<String?>(null) }
-    var pendingDocOptVerified by remember { mutableStateOf(false) }
-    var pendingDocSpeedup by remember { mutableDoubleStateOf(0.0) }
-    var pendingDocOptNote by remember { mutableStateOf<String?>(null) }
-    var pendingDocFileName by remember { mutableStateOf("analysis.cpp") }
+    // One immutable value instead of seven separate pendingDoc* variables. Fresh
+    // analyses carry function arrays; history rows carry only the summary fields.
+    var pendingDoc by remember { mutableStateOf<DocumentationPayload?>(null) }
     var docOriginScreen by remember { mutableStateOf(Screen.Editor) }
 
     LaunchedEffect(currentScreen) {
@@ -109,13 +107,18 @@ fun CodeReviewerApp() {
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->
-                        pendingDocExplanation = historyItem.explanation
-                        pendingDocCommentedCode = historyItem.commentedCode.ifBlank { historyItem.inputCode }
-                        pendingDocOptimizedCode = null
-                        pendingDocOptVerified = false
-                        pendingDocSpeedup = 0.0
-                        pendingDocOptNote = null
-                        pendingDocFileName = historyItem.title
+                        // function arrays are not stored server-side, so the
+                        // payload rebuilds them from the saved commented code.
+                        pendingDoc = DocumentationPayload.fromHistory(
+                            explanation = historyItem.explanation,
+                            commentedCode = historyItem.commentedCode,
+                            inputCode = historyItem.inputCode,
+                            optimizedCode = historyItem.optimizedCode,
+                            optimizationVerified = historyItem.optimizationVerified,
+                            speedup = historyItem.speedup,
+                            optimizationNote = historyItem.optimizationNote,
+                            fileName = historyItem.title
+                        )
                         docOriginScreen = Screen.History
                         currentScreen = Screen.Documentation
                     }
@@ -145,34 +148,31 @@ fun CodeReviewerApp() {
                         pendingEditorContent = null
                         pendingEditorFileName = null
                     },
-                    onOpenDocumentation = { explanation, commentedCode, optCode, optVerified, speedup, optNote, fileName ->
-                        pendingDocExplanation = explanation
-                        pendingDocCommentedCode = commentedCode
-                        pendingDocOptimizedCode = optCode
-                        pendingDocOptVerified = optVerified
-                        pendingDocSpeedup = speedup
-                        pendingDocOptNote = optNote
-                        pendingDocFileName = fileName
+                    onOpenDocumentation = { payload ->
+                        pendingDoc = payload
                         docOriginScreen = Screen.Editor
                         currentScreen = Screen.Documentation
                     }
                 )
-                Screen.Documentation -> DocumentationScreen(
-                    explanation = pendingDocExplanation,
-                    commentedCode = pendingDocCommentedCode,
-                    optimizedCode = pendingDocOptimizedCode,
-                    optimizationVerified = pendingDocOptVerified,
-                    speedup = speedupCalc(pendingDocSpeedup),
-                    optimizationNote = pendingDocOptNote,
-                    fileName = pendingDocFileName,
-                    onBack = { currentScreen = docOriginScreen },
-                    onOpenInEditor = { codeToLoad ->
-                        pendingEditorContent = codeToLoad
-                        pendingEditorFileName = pendingDocFileName
-                        pendingEditorContentKey += 1
-                        currentScreen = Screen.Editor
+                Screen.Documentation -> {
+                    val doc = pendingDoc
+                    if (doc == null) {
+                        // Defensive: no payload means the screen was entered without
+                        // a result. Return to the editor rather than rendering blanks.
+                        LaunchedEffect(Unit) { currentScreen = Screen.Editor }
+                    } else {
+                        DocumentationScreen(
+                            payload = doc,
+                            onBack = { currentScreen = docOriginScreen },
+                            onOpenInEditor = { codeToLoad ->
+                                pendingEditorContent = codeToLoad
+                                pendingEditorFileName = doc.fileName
+                                pendingEditorContentKey += 1
+                                currentScreen = Screen.Editor
+                            }
+                        )
                     }
-                )
+                }
                 Screen.Settings -> SettingsScreen(
                     onLogout = { 
                         AuthStorage.logout()
@@ -187,8 +187,6 @@ fun CodeReviewerApp() {
         }
     }
 }
-
-private fun speedupCalc(speedup: Double): Double = speedup
 
 @Composable
 private fun SplashScreen() {
@@ -222,10 +220,13 @@ private fun SplashScreen() {
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
-                    text = "CppLens",
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = "Automatic Code Reviewer",
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.padding(horizontal = 32.dp)
                 )
                 Text(
                     text = "Intelligent Code Analysis",
