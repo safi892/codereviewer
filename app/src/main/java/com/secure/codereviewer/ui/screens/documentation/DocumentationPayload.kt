@@ -1,6 +1,9 @@
 package com.secure.codereviewer.ui.screens.documentation
 
 import com.secure.codereviewer.data.api.AnalyzeResponse
+import com.secure.codereviewer.data.api.ChangeExplanation
+import com.secure.codereviewer.data.api.DefectsResponse
+import com.secure.codereviewer.data.api.DiffRow
 import com.secure.codereviewer.data.api.FunctionAnalysisItem
 import com.secure.codereviewer.data.api.FunctionOptimizationItem
 import com.secure.codereviewer.data.api.OptimizeResponse
@@ -30,14 +33,19 @@ data class DocumentationPayload(
     val analysisFunctions: List<FunctionAnalysisItem> = emptyList(),
     val optimizationFunctions: List<FunctionOptimizationItem> = emptyList(),
     val needsReview: Boolean = false,
-    val reviewReasons: List<String> = emptyList()
+    val reviewReasons: List<String> = emptyList(),
+    val changes: List<ChangeExplanation> = emptyList(),
+    val changesSummary: String = "",
+    val diff: List<DiffRow> = emptyList(),
+    val defects: DefectsResponse? = null
 ) {
     companion object {
         /** Payload for the Analyze button, optionally merged with a concurrent optimize result. */
         fun fromAnalysis(
             result: AnalyzeResponse,
             optimized: OptimizeResponse?,
-            fileName: String
+            fileName: String,
+            defects: DefectsResponse? = null
         ): DocumentationPayload = DocumentationPayload(
             explanation = result.explanation.ifBlank { optimized?.explanation ?: "" },
             commentedCode = result.commented_code,
@@ -52,27 +60,40 @@ data class DocumentationPayload(
                 .ifEmpty { deriveFunctionsFromCommentedCode(result.commented_code) },
             optimizationFunctions = optimized?.functions.orEmpty(),
             needsReview = result.needs_review == true,
-            reviewReasons = result.review_reasons.orEmpty()
+            reviewReasons = result.review_reasons.orEmpty(),
+            changes = optimized?.changes.orEmpty(),
+            changesSummary = optimized?.changes_summary.orEmpty(),
+            diff = optimized?.diff.orEmpty(),
+            defects = defects
         )
 
         /** Payload for the Optimize button, which runs without a preceding analysis. */
         fun fromOptimization(
             optimized: OptimizeResponse,
-            fileName: String
+            fileName: String,
+            defects: DefectsResponse? = null
         ): DocumentationPayload = DocumentationPayload(
             explanation = optimized.explanation,
-            commentedCode = optimized.code,
-            optimizedCode = optimized.code,
+            // The web client shows the annotated rewrite when the server sent
+            // one. `code` alone drops every Doxygen comment on this screen.
+            commentedCode = optimized.commented_code?.takeIf { it.isNotBlank() } ?: optimized.code,
+            optimizedCode = optimized.commented_code?.takeIf { it.isNotBlank() } ?: optimized.code,
             optimizationVerified = optimized.verified,
             speedup = optimized.speedup,
             optimizationNote = optimized.note.takeIf { it.isNotBlank() },
             fileName = fileName,
             // An optimize-only run still benefits from a Functions tab when the
             // optimized code keeps the Doxygen markers.
-            analysisFunctions = deriveFunctionsFromCommentedCode(optimized.code),
+            analysisFunctions = deriveFunctionsFromCommentedCode(
+                optimized.commented_code?.takeIf { it.isNotBlank() } ?: optimized.code
+            ),
             optimizationFunctions = optimized.functions.orEmpty(),
             needsReview = false,
-            reviewReasons = emptyList()
+            reviewReasons = emptyList(),
+            changes = optimized.changes.orEmpty(),
+            changesSummary = optimized.changes_summary.orEmpty(),
+            diff = optimized.diff.orEmpty(),
+            defects = defects
         )
 
         /**

@@ -165,7 +165,8 @@ data class CodeValidationResponse(
 
 /**
  * Request sent to POST /optimize.
- * Asks the backend to convert recursion into an iterative loop.
+ * `auto` is deliberate: `loop` makes the backend short-circuit on code that
+ * is already iterative, so the Optimize button could only ever echo the input.
  */
 data class OptimizeRequest(
     @SerializedName("code")
@@ -173,12 +174,58 @@ data class OptimizeRequest(
     @SerializedName("source")
     val source: String = "android",
     @SerializedName("mode")
-    val mode: String = "loop"
+    val mode: String = "auto"
+)
+
+/** One line the rewrite changed, with a reason from a deterministic check. */
+data class ChangeExplanation(
+    @SerializedName("kind")
+    val kind: String,
+    @SerializedName("line")
+    val line: Int,
+    @SerializedName("code")
+    val code: String,
+    @SerializedName("reason")
+    val reason: String? = null,
+    @SerializedName("rule")
+    val rule: String? = null
+)
+
+/** One finding from POST /defects (compiler, cppcheck, parse tree or timeout). */
+data class DefectFinding(
+    @SerializedName("rule")
+    val rule: String,
+    @SerializedName("line")
+    val line: Int,
+    @SerializedName("code")
+    val code: String = "",
+    @SerializedName("message")
+    val message: String,
+    @SerializedName("certain")
+    val certain: Boolean = false,
+    @SerializedName("tier")
+    val tier: Int = 0
+)
+
+data class DefectsRequest(
+    @SerializedName("code")
+    val code: String
+)
+
+data class DefectsResponse(
+    @SerializedName("input_code")
+    val input_code: String = "",
+    @SerializedName("compile_error")
+    val compile_error: String? = null,
+    @SerializedName("findings")
+    val findings: List<DefectFinding>? = null,
+    @SerializedName("tiers_run")
+    val tiers_run: Map<String, Boolean>? = null
 )
 
 /**
  * Response returned from POST /optimize.
- * Contains the rewritten loop code and verification status.
+ * Contains the rewritten code, verification status and the evidence for it.
  */
 data class OptimizeResponse(
     @SerializedName("input_code")
@@ -195,6 +242,14 @@ data class OptimizeResponse(
     val note: String = "",
     @SerializedName("explanation")
     val explanation: String = "",
+    @SerializedName("commented_code")
+    val commented_code: String? = null,
+    @SerializedName("changes")
+    val changes: List<ChangeExplanation>? = null,
+    @SerializedName("changes_summary")
+    val changes_summary: String? = null,
+    @SerializedName("diff")
+    val diff: List<DiffRow>? = null,
     @SerializedName("functions")
     val functions: List<FunctionOptimizationItem>? = null
 )

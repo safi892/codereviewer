@@ -48,7 +48,13 @@ interface CodeApiService {
         @Body request: OptimizeRequest
     ): Response<OptimizeResponse>
 
-    // 4. Analysis history
+    // 4. Deterministic checks (dead stores, dead branches, unreachable code)
+    @POST("defects")
+    suspend fun getDefects(
+        @Body request: DefectsRequest
+    ): Response<DefectsResponse>
+
+    // 5. Analysis history
     @GET("analyze/history")
     suspend fun getHistory(
         @Query("limit") limit: Int = 20,

@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.secure.codereviewer.data.api.AnalyzeResponse
 import com.secure.codereviewer.data.api.CodeValidationResponse
+import com.secure.codereviewer.data.api.DefectsResponse
 import com.secure.codereviewer.data.api.OptimizeResponse
 import com.secure.codereviewer.data.api.SuggestedFix
 import com.secure.codereviewer.data.repository.CodeRepository
@@ -46,6 +47,7 @@ class EditorViewModel : ViewModel() {
     var isOptimizationEnabled by mutableStateOf(false)
     var isOptimizing by mutableStateOf(false)
     var optimizationResult by mutableStateOf<OptimizeResponse?>(null)
+    var defects by mutableStateOf<DefectsResponse?>(null)
 
     // --- Syntax Validation & Quick Fix State ---
     var isValidating by mutableStateOf(false)
@@ -56,6 +58,7 @@ class EditorViewModel : ViewModel() {
 
     // --- Analysis State ---
     var isAnalyzing by mutableStateOf(false)
+    var selectedOutputLanguage by mutableStateOf("english")
     var analysisError by mutableStateOf<String?>(null)
     var lastExplanation by mutableStateOf<String?>(null)
     var lastCommentedCode by mutableStateOf<String?>(null)
@@ -221,6 +224,7 @@ class EditorViewModel : ViewModel() {
         lastCommentedCode = null
         lastAnalysisResponse = null
         optimizationResult = null
+        defects = null
 
         val code = currentContent
         val runOptimization = isOptimizationEnabled
@@ -230,7 +234,16 @@ class EditorViewModel : ViewModel() {
                 // /analyze and /optimize are independent: run them concurrently.
                 // coroutineScope = structured concurrency: if analysis fails, the
                 // optimization request is cancelled automatically.
-                val (result, opt) = coroutineScope {
+                val (result, opt, found) = coroutineScope {
+                    val checked = async {
+                        try {
+                            repository.getDefects(code)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null // supplementary; keep analysis even if this fails
+                        }
+                    }
                     val optimization = if (runOptimization) {
                         isOptimizing = true
                         async {
@@ -246,8 +259,8 @@ class EditorViewModel : ViewModel() {
                         }
                     } else null
 
-                    val analysis = repository.analyzeCode(code = code, outputLanguage = "english")
-                    analysis to optimization?.await()
+                    val analysis = repository.analyzeCode(code = code, outputLanguage = selectedOutputLanguage)
+                    Triple(analysis, optimization?.await(), checked.await())
                 }
 
                 lastExplanation = result.explanation
@@ -255,6 +268,7 @@ class EditorViewModel : ViewModel() {
                 lastAnalysisResponse = result
                 needsReview = result.needs_review == true
                 optimizationResult = opt
+                defects = found
 
                 selectedResultTab = 0
                 onAnalysisComplete(result, opt)
@@ -279,11 +293,20 @@ class EditorViewModel : ViewModel() {
         isOptimizing = true
         analysisError = null
         optimizationResult = null
+        defects = null
 
         viewModelScope.launch {
             try {
-                val opt = repository.optimizeCode(currentContent)
+                // The checks are cheap and independent; run them beside the
+                // model call. getDefects never throws, so they cannot fail it.
+                val code = currentContent
+                val (opt, found) = coroutineScope {
+                    val optimized = async { repository.optimizeCode(code) }
+                    val checked = async { repository.getDefects(code) }
+                    optimized.await() to checked.await()
+                }
                 optimizationResult = opt
+                defects = found
                 if (opt.explanation.isNotBlank()) {
                     lastExplanation = opt.explanation
                 }

@@ -35,7 +35,7 @@ private const val SHOW_FUNCTIONS_TAB = false
  * and no bottom sheet with the function's code. The code renders exactly like
  * plain monospace text. This is independent of [SHOW_FUNCTIONS_TAB].
  */
-private const val SHOW_CALLABLE_CALLS = false
+private const val SHOW_CALLABLE_CALLS = true
 
 /**
  * DocumentationScreen:
@@ -65,6 +65,9 @@ fun DocumentationScreen(
     val optimizationVerified = payload.optimizationVerified
     val speedup = payload.speedup
     val optimizationNote = payload.optimizationNote
+    val changes = payload.changes
+    val changesSummary = payload.changesSummary
+    val defects = payload.defects
     val fileName = payload.fileName
 
     // Function names known to the backend. Empty for history rows and old
@@ -256,7 +259,11 @@ fun DocumentationScreen(
                         onToggleCodeView = { isViewingCommented = it },
                         enableCalls = isShowingCommentedCode,
                         callableNames = callableNames,
-                        onCallClick = { callPopupName = it }
+                        onCallClick = { callPopupName = it },
+                        changes = changes,
+                        changesSummary = changesSummary,
+                        optimizationNote = optimizationNote,
+                        defects = defects
                     )
                     1 -> ExplanationTabView(explanation = explanation)
                     2 -> CodeTabView(

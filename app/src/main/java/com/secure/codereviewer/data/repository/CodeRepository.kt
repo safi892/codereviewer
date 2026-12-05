@@ -3,6 +3,8 @@ package com.secure.codereviewer.data.repository
 import com.secure.codereviewer.data.api.AnalyzeRequest
 import com.secure.codereviewer.data.api.AnalyzeResponse
 import com.secure.codereviewer.data.api.CodeValidationRequest
+import com.secure.codereviewer.data.api.DefectsRequest
+import com.secure.codereviewer.data.api.DefectsResponse
 import com.secure.codereviewer.data.api.CodeValidationResponse
 import com.secure.codereviewer.data.api.HistoryListResponse
 import com.secure.codereviewer.data.api.OptimizeRequest
@@ -77,7 +79,7 @@ class CodeRepository {
                 OptimizeRequest(
                     code = code,
                     source = "android",
-                    mode = "loop"
+                    mode = "auto"
                 )
             )
             if (response.isSuccessful) {
@@ -87,6 +89,19 @@ class CodeRepository {
             }
         } catch (e: SocketTimeoutException) {
             throw Exception("Optimization timed out. The backend took too long to respond.", e)
+        }
+    }
+
+    /**
+     * Ask the deterministic checks what they found. Supplementary: a failure
+     * here never fails an optimization, so callers get null instead of a throw.
+     */
+    suspend fun getDefects(code: String): DefectsResponse? = withContext(Dispatchers.IO) {
+        try {
+            val response = RetrofitClient.api.getDefects(DefectsRequest(code = code))
+            if (response.isSuccessful) response.body() else null
+        } catch (_: Exception) {
+            null
         }
     }
 

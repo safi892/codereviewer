@@ -52,6 +52,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 
 private const val EDITOR_SYNC_DEBOUNCE_MS = 250L
+
+
+val enableRomanUrdu = false
 private const val DEFAULT_SNIPPET =
     "// C++ Source Code\n#include <iostream>\n\nint main() {\n    std::cout << \"Hello World!\" << std::endl;\n    return 0;\n}"
 
@@ -293,6 +296,69 @@ fun EditorScreen(
                 ) {
 
 
+                    // Set to false to hide Roman Urdu and keep English only.
+
+                    if (enableRomanUrdu) {
+                        // Output Language Selector (English / Roman Urdu)
+                    var languageMenuExpanded by remember { mutableStateOf(false) }
+                    val languageLabel = if (editorViewModel.selectedOutputLanguage == "roman_urdu") {
+                        "Roman Urdu"
+                    } else {
+                        "English"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Response Language",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Box {
+                            OutlinedButton(
+                                onClick = { languageMenuExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = languageLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = "Select language",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = languageMenuExpanded,
+                                onDismissRequest = { languageMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("English") },
+                                    onClick = {
+                                        editorViewModel.selectedOutputLanguage = "english"
+                                        languageMenuExpanded = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Roman Urdu") },
+                                    onClick = {
+                                        editorViewModel.selectedOutputLanguage = "roman_urdu"
+                                        languageMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    }
+
                     // Action Buttons Row: Separate Analyze and Optimize
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -307,7 +373,8 @@ fun EditorScreen(
                                         onOpenDocumentation(
                                             DocumentationPayload.fromOptimization(
                                                 opt,
-                                                editorViewModel.currentFileName
+                                                editorViewModel.currentFileName,
+                                                editorViewModel.defects
                                             )
                                         )
                                     } else {
@@ -368,7 +435,8 @@ fun EditorScreen(
                                             DocumentationPayload.fromAnalysis(
                                                 result,
                                                 opt,
-                                                editorViewModel.currentFileName
+                                                editorViewModel.currentFileName,
+                                                editorViewModel.defects
                                             )
                                         )
                                     } else {
@@ -620,7 +688,8 @@ private fun ResultsInspectionSheet(
                                         explanation = viewModel.lastExplanation ?: ""
                                     ),
                                 viewModel.optimizationResult,
-                                viewModel.currentFileName
+                                viewModel.currentFileName,
+                                viewModel.defects
                             )
                         )
                     }) {

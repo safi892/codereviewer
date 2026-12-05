@@ -18,6 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.secure.codereviewer.data.api.ChangeExplanation
+import com.secure.codereviewer.data.api.DefectFinding
+import com.secure.codereviewer.data.api.DefectsResponse
 import com.secure.codereviewer.ui.theme.*
 
 /**
@@ -38,7 +41,11 @@ internal fun OverviewTabView(
     onToggleCodeView: (Boolean) -> Unit,
     enableCalls: Boolean,
     callableNames: Set<String>,
-    onCallClick: (String) -> Unit
+    onCallClick: (String) -> Unit,
+    changes: List<ChangeExplanation> = emptyList(),
+    changesSummary: String = "",
+    optimizationNote: String? = null,
+    defects: DefectsResponse? = null
 ) {
     Column(
         modifier = Modifier
@@ -129,6 +136,20 @@ internal fun OverviewTabView(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
+                    } else if (hasOptimization && !isViewingCommented) {
+                        Surface(
+                            color = CppThemeWarningSubtle,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, CppThemeWarning.copy(alpha = 0.25f))
+                        ) {
+                            Text(
+                                text = "Candidate · unverified",
+                                color = CppThemeWarning,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -191,6 +212,118 @@ internal fun OverviewTabView(
             }
         }
 
+        // Section 3: what the rewrite changed, and what the checks found on
+        // the original. Same evidence the web playground shows, now on device.
+        if (!optimizationNote.isNullOrBlank()) {
+            Text(
+                text = optimizationNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = CppThemeTextSecondary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (changesSummary.isNotBlank() || changes.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "What changed & why",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CppThemeTextPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = CppThemeSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CppThemeDivider),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (changesSummary.isNotBlank()) {
+                            Text(
+                                text = changesSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CppThemeTextSecondary
+                            )
+                        }
+                        changes.forEach { change ->
+                            val verb = if (change.kind == "removed") "Removed" else "Added"
+                            Text(
+                                text = buildString {
+                                    append("$verb line ${change.line}: ${change.code}")
+                                    if (!change.reason.isNullOrBlank()) append(" — ${change.reason}")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CppThemeTextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val findings = defects?.findings.orEmpty()
+        if (defects?.compile_error != null || findings.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Checks found",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CppThemeTextPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = CppThemeSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CppThemeDivider),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (defects?.compile_error != null) {
+                            Text(
+                                text = "Compile error: ${defects?.compile_error}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CppThemeError
+                            )
+                        }
+                        findings.forEach { finding -> DefectRow(finding) }
+                        val tiers = defects?.tiers_run
+                            ?.filterValues { it }?.keys?.sorted()?.joinToString(", ")
+                        if (!tiers.isNullOrBlank()) {
+                            Text(
+                                text = "From checks $tiers of 1-4. No model involved.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CppThemeTextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun DefectRow(finding: DefectFinding) {
+    Text(
+        text = buildString {
+            if (finding.line > 0) append("line ${finding.line} · ")
+            append(finding.rule)
+            append(": ${finding.message}")
+            // `certain` is a proof; false is only evidence. Keep the hedge.
+            if (!finding.certain) append(" (evidence, not proof)")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = if (finding.certain) CppThemeTextPrimary else CppThemeTextSecondary,
+        maxLines = 4,
+        overflow = TextOverflow.Ellipsis
+    )
 }
