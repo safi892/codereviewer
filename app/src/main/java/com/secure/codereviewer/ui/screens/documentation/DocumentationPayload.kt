@@ -49,7 +49,10 @@ data class DocumentationPayload(
         ): DocumentationPayload = DocumentationPayload(
             explanation = result.explanation.ifBlank { optimized?.explanation ?: "" },
             commentedCode = result.commented_code,
-            optimizedCode = optimized?.code,
+            // Show the annotated rewrite when the backend sent one. It is the
+            // same code the web client shows, and its Doxygen markers keep
+            // function names tappable in the Optimized view too.
+            optimizedCode = optimized?.commented_code?.takeIf { it.isNotBlank() } ?: optimized?.code,
             optimizationVerified = optimized?.verified ?: false,
             speedup = optimized?.speedup ?: 0.0,
             optimizationNote = optimized?.note?.takeIf { it.isNotBlank() },

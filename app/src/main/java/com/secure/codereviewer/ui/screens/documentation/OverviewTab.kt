@@ -86,7 +86,7 @@ internal fun OverviewTabView(
                 border = BorderStroke(1.dp, CppThemeDivider),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
+                TypewriterText(
                     text = explanation.ifBlank { "No explanation generated for this snippet." },
                     style = MaterialTheme.typography.bodyMedium,
                     color = CppThemeTextPrimary,
@@ -131,20 +131,6 @@ internal fun OverviewTabView(
                             Text(
                                 text = if (speedup > 1.0) "⚡ ${speedup}x" else "✓ Verified",
                                 color = CppThemeSuccess,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    } else if (hasOptimization && !isViewingCommented) {
-                        Surface(
-                            color = CppThemeWarningSubtle,
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, CppThemeWarning.copy(alpha = 0.25f))
-                        ) {
-                            Text(
-                                text = "Candidate · unverified",
-                                color = CppThemeWarning,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

@@ -45,14 +45,17 @@ class HistoryViewModel : ViewModel() {
     private val limit = 20
     private var fetchJob: Job? = null
 
+    /** Called on every visit to the History screen, not just the first one. */
     fun loadInitial() {
-        if (items.isNotEmpty() || isLoading) return
-        isLoading = true
+        if (isLoading) return
         viewModelScope.launch {
-            // Show cache instantly (file read + parse happen on IO / Default).
-            repository.getLocalHistory()?.let { cached ->
-                items = cached.items.toUiItems()
-                hasMore = false
+            // Cache is only a first-paint bridge. Refetch every visit so an
+            // Analyze/Optimize that happened while we were away shows up.
+            if (items.isEmpty()) {
+                repository.getLocalHistory()?.let { cached ->
+                    items = cached.items.toUiItems()
+                    hasMore = false
+                }
             }
             fetch(reset = true)
         }

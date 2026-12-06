@@ -109,13 +109,13 @@ fun DocumentationScreen(
     }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
 
-    // Calls are tappable whenever the feature is enabled AND the code on screen
-    // is the ORIGINAL commented code. Comparing the actual strings is more
-    // reliable than repeating the toggle logic: it still works when optimization
-    // produced identical code and the Optimized/Original chips are hidden.
+    // Calls are tappable on either annotated view: the original commented code
+    // or the optimized rewrite. Comparing the actual strings is more reliable
+    // than repeating the toggle logic, and lets the Optimized view keep the
+    // same tappable function names as the analyzed one.
     val isShowingCommentedCode = SHOW_CALLABLE_CALLS &&
-        commentedCode.isNotBlank() &&
-        activeCode == commentedCode
+        activeCode.isNotBlank() &&
+        (activeCode == commentedCode || activeCode == optimizedCode)
 
     if (SHOW_CALLABLE_CALLS) {
         callPopupName?.let { name ->
@@ -128,6 +128,7 @@ fun DocumentationScreen(
         }
     }
 
+    DocumentationEnterTransition {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -317,6 +318,7 @@ fun DocumentationScreen(
                 }
             }
         }
+    }
     }
 }
 
