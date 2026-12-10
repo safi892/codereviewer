@@ -10,6 +10,7 @@ import com.secure.codereviewer.data.api.HistoryListResponse
 import com.secure.codereviewer.data.api.OptimizeRequest
 import com.secure.codereviewer.data.api.OptimizeResponse
 import com.secure.codereviewer.data.api.RetrofitClient
+import com.secure.codereviewer.data.HistoryEvents
 import com.secure.codereviewer.data.local.HistoryStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +41,9 @@ class CodeRepository {
                 )
             )
             if (response.isSuccessful) {
-                response.body() ?: throw Exception("Empty response from server")
+                val body = response.body() ?: throw Exception("Empty response from server")
+                HistoryEvents.recordSaved()
+                body
             } else {
                 throw Exception(response.message().ifBlank { "Failed to analyze code" })
             }
@@ -83,7 +86,9 @@ class CodeRepository {
                 )
             )
             if (response.isSuccessful) {
-                response.body() ?: throw Exception("Empty response from optimizer")
+                val body = response.body() ?: throw Exception("Empty response from optimizer")
+                HistoryEvents.recordSaved()
+                body
             } else {
                 throw Exception(response.message().ifBlank { "Failed to optimize code" })
             }

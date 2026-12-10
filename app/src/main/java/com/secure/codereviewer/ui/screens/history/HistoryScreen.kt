@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.secure.codereviewer.data.HistoryEvents
 import com.secure.codereviewer.ui.components.AnalysisHistoryItem
 import com.secure.codereviewer.ui.theme.*
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,7 +68,8 @@ fun HistoryScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    val historyRevision by HistoryEvents.revision.collectAsState()
+    LaunchedEffect(historyRevision) {
         viewModel.loadInitial()
     }
 
@@ -218,6 +220,18 @@ fun HistoryScreen(
                         }
                     }
                     else -> {
+                        if (viewModel.errorMessage != null) {
+                            item {
+                                Text(
+                                    text = viewModel.errorMessage ?: "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = CppThemeWarning,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                         itemsIndexed(
                             items = filteredItems,
                             key = { _, item -> item.id },

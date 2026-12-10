@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 object RetrofitClient {
     private val BASE_URL = BuildConfig.API_BASE_URL
     private const val CONNECT_TIMEOUT_SECONDS = 30L
-    private const val MODEL_TIMEOUT_SECONDS = 300L
+    private const val MODEL_TIMEOUT_SECONDS = 0L // 0 = no timeout limit
 
     // BODY logging formats and prints every (large) analysis response and the login
     // request/response (password + token). Debug only.

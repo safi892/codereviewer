@@ -60,4 +60,17 @@ interface CodeApiService {
         @Query("limit") limit: Int = 20,
         @Query("offset") offset: Int = 0
     ): Response<HistoryListResponse>
+
+    // 6. Multi-file duplicate detection & removal
+    @POST("deduplicate")
+    suspend fun deduplicate(
+        @Body request: DeduplicateRequest
+    ): Response<DeduplicateResponse>
+
+    // 7. Top users leaderboard
+    @GET("users/top")
+    suspend fun getTopUsers(
+        @Query("sort_by") sortBy: String = "total",
+        @Query("limit") limit: Int = 10
+    ): Response<TopUsersResponse>
 }

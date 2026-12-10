@@ -223,6 +223,62 @@ data class DefectsResponse(
     val tiers_run: Map<String, Boolean>? = null
 )
 
+data class CodeFileItem(
+    @SerializedName("name")
+    val name: String,
+    @SerializedName("content")
+    val content: String
+)
+
+data class DeduplicateRequest(
+    @SerializedName("files")
+    val files: List<CodeFileItem>
+)
+
+data class DuplicateFinding(
+    @SerializedName("file")
+    val file: String = "",
+    @SerializedName("start_line")
+    val startLine: Int = 0,
+    @SerializedName("end_line")
+    val endLine: Int = 0,
+    @SerializedName("duplicate_of_file")
+    val duplicateOfFile: String = "",
+    @SerializedName("duplicate_of_line")
+    val duplicateOfLine: Int = 0,
+    @SerializedName("snippet")
+    val snippet: String = ""
+)
+
+data class DeduplicateResponse(
+    @SerializedName("duplicates")
+    val duplicates: List<DuplicateFinding> = emptyList(),
+    @SerializedName("deduplicated_files")
+    val deduplicatedFiles: List<CodeFileItem> = emptyList(),
+    @SerializedName("total_duplicates")
+    val totalDuplicates: Int = 0
+)
+
+data class TopUserItem(
+    @SerializedName("id")
+    val id: Int = 0,
+    @SerializedName("name")
+    val name: String = "",
+    @SerializedName("analyze_count")
+    val analyzeCount: Int = 0,
+    @SerializedName("optimize_count")
+    val optimizeCount: Int = 0,
+    @SerializedName("total_count")
+    val totalCount: Int = 0
+)
+
+data class TopUsersResponse(
+    @SerializedName("sort_by")
+    val sortBy: String = "total",
+    @SerializedName("users")
+    val users: List<TopUserItem> = emptyList()
+)
+
 /**
  * Response returned from POST /optimize.
  * Contains the rewritten code, verification status and the evidence for it.

@@ -45,11 +45,10 @@ class HistoryViewModel : ViewModel() {
     private val limit = 20
     private var fetchJob: Job? = null
 
-    /** Called on every visit to the History screen, not just the first one. */
+    /** Called on every visit to the History screen and when a new analysis is saved. */
     fun loadInitial() {
-        if (isLoading) return
         viewModelScope.launch {
-            // Cache is only a first-paint bridge. Refetch every visit so an
+            // Cache is only a first-paint bridge. Refetch every time so an
             // Analyze/Optimize that happened while we were away shows up.
             if (items.isEmpty()) {
                 repository.getLocalHistory()?.let { cached ->
@@ -62,7 +61,6 @@ class HistoryViewModel : ViewModel() {
     }
 
     fun refresh() {
-        if (isLoading) return
         fetch(reset = true)
     }
 
@@ -71,8 +69,11 @@ class HistoryViewModel : ViewModel() {
         fetch(reset = false)
     }
 
+    private var generation = 0
+
     private fun fetch(reset: Boolean) {
         if (reset) fetchJob?.cancel()
+        val request = ++generation
         isLoading = true
         errorMessage = null
         if (reset) {
@@ -83,6 +84,8 @@ class HistoryViewModel : ViewModel() {
         fetchJob = viewModelScope.launch {
             try {
                 val response = repository.getHistory(limit = limit, offset = offset)
+                // A newer fetch (refresh / revisit / new save) wins over this response.
+                if (request != generation) return@launch
                 val newItems = response.items.toUiItems()
                 val merged = if (reset) newItems else items + newItems
                 // Server-side inserts can shift pages; keep ids unique (required by LazyColumn keys).
@@ -92,6 +95,7 @@ class HistoryViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (request != generation) return@launch
                 if (items.isEmpty()) {
                     val localResponse = repository.getLocalHistory()
                     if (localResponse != null) {
@@ -105,7 +109,7 @@ class HistoryViewModel : ViewModel() {
                     errorMessage = e.message
                 }
             } finally {
-                isLoading = false
+                if (request == generation) isLoading = false
             }
         }
     }

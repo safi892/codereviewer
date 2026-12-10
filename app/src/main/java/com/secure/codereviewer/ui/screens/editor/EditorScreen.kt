@@ -72,6 +72,7 @@ private const val DEFAULT_SNIPPET =
 fun EditorScreen(
     onBack: () -> Unit,
     onFileSaved: (String) -> Unit,
+    onOpenMultiFile: () -> Unit = {},
     initialContent: String? = null,
     initialFileName: String? = null,
     initialContentKey: Int = 0,
@@ -215,6 +216,29 @@ fun EditorScreen(
                             editorViewModel.syncFromEditor(editorRef?.text?.toString())
                             editorViewModel.saveCurrentFile(resolver) { ok ->
                                 if (ok) onFileSaved(editorViewModel.currentFileName)
+                            }
+                        }
+                    )
+                    LabeledTopBarAction(
+                        icon = Icons.Default.FileCopy,
+                        label = "Multi",
+                        onClick = onOpenMultiFile
+                    )
+                    LabeledTopBarAction(
+                        icon = Icons.Default.Star,
+                        label = "Star",
+                        onClick = {
+                            editorViewModel.syncFromEditor(editorRef?.text?.toString())
+                            val code = editorRef?.text?.toString() ?: ""
+                            val title = editorViewModel.currentFileName
+                            if (code.isNotBlank()) {
+                                com.secure.codereviewer.data.local.FavoritesDbHelper(context)
+                                    .insert(title = title, language = "cpp", code = code)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Saved to Favourites",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     )

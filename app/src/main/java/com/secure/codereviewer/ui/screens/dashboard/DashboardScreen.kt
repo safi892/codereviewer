@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,13 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.secure.codereviewer.AppConfig
 import com.secure.codereviewer.ui.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     onNewAnalysis: () -> Unit,
-    onOpenEditor: () -> Unit
+    onOpenEditor: () -> Unit,
+    onOpenFavorites: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -80,6 +83,15 @@ fun DashboardScreen(
                         onClick = onOpenEditor,
                         modifier = Modifier.weight(1f),
                         gradientColors = listOf(Color(0xFF1F2933), Color(0xFF52606D))
+                    )
+                }
+                if (AppConfig.SHOW_FAVORITES) {
+                    ActionCard(
+                        title = "Favourites",
+                        icon = Icons.Default.Star,
+                        onClick = onOpenFavorites,
+                        modifier = Modifier.fillMaxWidth(),
+                        gradientColors = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
                     )
                 }
             }

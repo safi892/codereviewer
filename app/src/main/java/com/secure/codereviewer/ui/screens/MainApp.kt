@@ -21,7 +21,10 @@ import com.secure.codereviewer.ui.screens.dashboard.DashboardScreen
 import com.secure.codereviewer.ui.screens.documentation.DocumentationPayload
 import com.secure.codereviewer.ui.screens.documentation.DocumentationScreen
 import com.secure.codereviewer.ui.screens.editor.EditorScreen
+import com.secure.codereviewer.ui.screens.favorites.FavoritesScreen
 import com.secure.codereviewer.ui.screens.history.HistoryScreen
+import com.secure.codereviewer.ui.screens.multifile.MultiFileScreen
+import com.secure.codereviewer.ui.screens.topusers.TopUsersScreen
 import com.secure.codereviewer.ui.screens.history.HistoryUiItem
 import com.secure.codereviewer.ui.screens.privacy.PrivacyPolicyScreen
 import com.secure.codereviewer.ui.screens.settings.SettingsScreen
@@ -41,6 +44,9 @@ enum class Screen {
     History,
     CodeInput,
     Editor,
+    Favorites,
+    MultiFile,
+    TopUsers,
     Documentation,
     Settings,
     PrivacyPolicy
@@ -103,7 +109,8 @@ fun CodeReviewerApp() {
                 )
                 Screen.Dashboard -> DashboardScreen(
                     onNewAnalysis = { currentScreen = Screen.CodeInput },
-                    onOpenEditor = { currentScreen = Screen.Editor }
+                    onOpenEditor = { currentScreen = Screen.Editor },
+                    onOpenFavorites = { currentScreen = Screen.Favorites }
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->
@@ -141,6 +148,7 @@ fun CodeReviewerApp() {
                 Screen.Editor -> EditorScreen(
                     onBack = { currentScreen = Screen.Dashboard },
                     onFileSaved = { _ -> },
+                    onOpenMultiFile = { currentScreen = Screen.MultiFile },
                     initialContent = pendingEditorContent,
                     initialFileName = pendingEditorFileName,
                     initialContentKey = pendingEditorContentKey,
@@ -153,6 +161,21 @@ fun CodeReviewerApp() {
                         docOriginScreen = Screen.Editor
                         currentScreen = Screen.Documentation
                     }
+                )
+                Screen.Favorites -> FavoritesScreen(
+                    onBack = { currentScreen = Screen.Dashboard },
+                    onOpenInEditor = { title, code ->
+                        pendingEditorContent = code
+                        pendingEditorFileName = title
+                        pendingEditorContentKey += 1
+                        currentScreen = Screen.Editor
+                    }
+                )
+                Screen.MultiFile -> MultiFileScreen(
+                    onBack = { currentScreen = Screen.Dashboard }
+                )
+                Screen.TopUsers -> TopUsersScreen(
+                    onBack = { currentScreen = Screen.Dashboard }
                 )
                 Screen.Documentation -> {
                     val doc = pendingDoc
