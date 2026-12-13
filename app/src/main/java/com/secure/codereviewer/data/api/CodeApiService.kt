@@ -2,8 +2,10 @@ package com.secure.codereviewer.data.api
 
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -73,4 +75,40 @@ interface CodeApiService {
         @Query("sort_by") sortBy: String = "total",
         @Query("limit") limit: Int = 10
     ): Response<TopUsersResponse>
+
+    // 8. Code sharing between users
+    @POST("shares")
+    suspend fun shareCode(
+        @Body request: CreateShareRequest
+    ): Response<ShareItem>
+
+    @GET("shares/recipients")
+    suspend fun getShareRecipients(
+        @Query("q") query: String? = null
+    ): Response<ShareRecipientsResponse>
+
+    @GET("shares/stats")
+    suspend fun getShareStats(): Response<ShareStats>
+
+    @GET("shares/inbox")
+    suspend fun getSharedWithMe(
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0
+    ): Response<ShareListResponse>
+
+    @GET("shares/sent")
+    suspend fun getSharedByMe(
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0
+    ): Response<ShareListResponse>
+
+    @POST("shares/{id}/read")
+    suspend fun markShareRead(
+        @Path("id") id: Int
+    ): Response<ShareItem>
+
+    @DELETE("shares/{id}")
+    suspend fun deleteShare(
+        @Path("id") id: Int
+    ): Response<ShareActionResponse>
 }

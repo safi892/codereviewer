@@ -59,7 +59,7 @@ internal fun ExplanationTabView(explanation: String) {
             border = BorderStroke(1.dp, CppThemeDivider),
             modifier = Modifier.fillMaxWidth()
         ) {
-            TypewriterText(
+            Text(
                 text = explanation.ifBlank { "No explanation generated for this snippet." },
                 style = MaterialTheme.typography.bodyMedium,
                 color = CppThemeTextPrimary,

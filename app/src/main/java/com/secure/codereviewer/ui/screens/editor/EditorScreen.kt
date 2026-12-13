@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secure.codereviewer.ui.screens.documentation.DocumentationPayload
+import com.secure.codereviewer.ui.screens.share.ShareCodeDialog
 import com.secure.codereviewer.ui.theme.*
 import com.secure.codereviewer.util.EditorSetup
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -83,6 +84,8 @@ fun EditorScreen(
     val resolver = context.contentResolver
     val editorViewModel: EditorViewModel = viewModel()
     var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     // Typing fires ContentChangeEvent on every keystroke. We only emit a cheap signal here
     // and take ONE text snapshot after the user pauses, instead of copying the whole
@@ -242,14 +245,36 @@ fun EditorScreen(
                             }
                         }
                     )
-                    LabeledTopBarAction(
-                        icon = Icons.Default.SaveAs,
-                        label = "Save As",
-                        onClick = {
-                            editorViewModel.syncFromEditor(editorRef?.text?.toString())
-                            saveFileLauncher.launch(editorViewModel.currentFileName)
+                    // Save As moved into the overflow menu: a 7th labelled action
+                    // overflows the top bar on phone widths. Share lives there too.
+                    Box {
+                        LabeledTopBarAction(
+                            icon = Icons.Default.MoreVert,
+                            label = "More",
+                            onClick = { showMoreMenu = true }
+                        )
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Share code") },
+                                onClick = {
+                                    showMoreMenu = false
+                                    editorViewModel.syncFromEditor(editorRef?.text?.toString())
+                                    showShareDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Save As") },
+                                onClick = {
+                                    showMoreMenu = false
+                                    editorViewModel.syncFromEditor(editorRef?.text?.toString())
+                                    saveFileLauncher.launch(editorViewModel.currentFileName)
+                                }
+                            )
                         }
-                    )
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -529,6 +554,18 @@ fun EditorScreen(
                 onOpenDocumentation = onOpenDocumentation
             )
         }
+    }
+
+    if (showShareDialog) {
+        ShareCodeDialog(
+            title = editorViewModel.currentFileName,
+            code = editorViewModel.currentContent,
+            onDismiss = { showShareDialog = false },
+            onSent = { name ->
+                showShareDialog = false
+                Toast.makeText(context, "Shared with $name", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }
 

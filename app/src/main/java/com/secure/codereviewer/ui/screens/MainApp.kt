@@ -28,6 +28,7 @@ import com.secure.codereviewer.ui.screens.topusers.TopUsersScreen
 import com.secure.codereviewer.ui.screens.history.HistoryUiItem
 import com.secure.codereviewer.ui.screens.privacy.PrivacyPolicyScreen
 import com.secure.codereviewer.ui.screens.settings.SettingsScreen
+import com.secure.codereviewer.ui.screens.share.SharedScreen
 import com.secure.codereviewer.ui.screens.welcome.LoginScreen
 import com.secure.codereviewer.ui.screens.welcome.SignupScreen
 import com.secure.codereviewer.ui.screens.welcome.WelcomeScreen
@@ -45,6 +46,8 @@ enum class Screen {
     CodeInput,
     Editor,
     Favorites,
+    Shared,
+    SentShares,
     MultiFile,
     TopUsers,
     Documentation,
@@ -110,7 +113,9 @@ fun CodeReviewerApp() {
                 Screen.Dashboard -> DashboardScreen(
                     onNewAnalysis = { currentScreen = Screen.CodeInput },
                     onOpenEditor = { currentScreen = Screen.Editor },
-                    onOpenFavorites = { currentScreen = Screen.Favorites }
+                    onOpenFavorites = { currentScreen = Screen.Favorites },
+                    onOpenShared = { currentScreen = Screen.Shared },
+                    onOpenSentShares = { currentScreen = Screen.SentShares }
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->
@@ -171,6 +176,29 @@ fun CodeReviewerApp() {
                         currentScreen = Screen.Editor
                     }
                 )
+                Screen.Shared, Screen.SentShares -> {
+                    val origin = currentScreen
+                    SharedScreen(
+                        sent = origin == Screen.SentShares,
+                        onBack = { currentScreen = Screen.Dashboard },
+                        onOpen = { item ->
+                        // Shared code opens read-only in Documentation, not in the
+                        // editor: the recipient did not write it and cannot save
+                        // over their own work by accident.
+                        pendingDoc = DocumentationPayload.fromShare(
+                            senderName = item.senderName,
+                            note = item.note,
+                            code = item.code,
+                            fileName = item.title,
+                            createdAt = item.createdAt,
+                            explanation = item.explanation,
+                            commentedCode = item.commentedCode
+                        )
+                        docOriginScreen = origin
+                        currentScreen = Screen.Documentation
+                        }
+                    )
+                }
                 Screen.MultiFile -> MultiFileScreen(
                     onBack = { currentScreen = Screen.Dashboard }
                 )

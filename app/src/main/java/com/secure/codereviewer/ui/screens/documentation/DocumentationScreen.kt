@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.secure.codereviewer.ui.screens.share.ShareCodeDialog
 import com.secure.codereviewer.ui.theme.*
 
 /**
@@ -80,6 +82,7 @@ fun DocumentationScreen(
     // Set when the user taps a call in the Code tab. The sheet looks the name
     // up in the analysis array, which is the one that carries the Doxygen block.
     var callPopupName by remember { mutableStateOf<String?>(null) }
+    var showShareDialog by remember { mutableStateOf(false) }
     val popupAnalysis = remember(callPopupName, payload.analysisFunctions) {
         callPopupName?.let { name -> payload.analysisFunctions.firstOrNull { it.name == name } }
     }
@@ -157,6 +160,14 @@ fun DocumentationScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showShareDialog = true }) {
+                        Icon(
+                            Icons.Outlined.Share,
+                            contentDescription = "Share this code",
+                            tint = CppThemeTextSecondary
+                        )
+                    }
+
                     // Quick button to copy entire documentation (Explanation + Code)
                     IconButton(onClick = {
                         val fullReport = buildString {
@@ -319,6 +330,20 @@ fun DocumentationScreen(
             }
         }
     }
+    }
+
+    if (showShareDialog) {
+        ShareCodeDialog(
+            title = fileName,
+            code = activeCode,
+            explanation = explanation,
+            commentedCode = commentedCode,
+            onDismiss = { showShareDialog = false },
+            onSent = { name ->
+                showShareDialog = false
+                Toast.makeText(context, "Shared with $name", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }
 

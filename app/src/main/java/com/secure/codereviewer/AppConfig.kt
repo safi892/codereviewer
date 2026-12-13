@@ -9,4 +9,7 @@ object AppConfig {
      * false = the entry is hidden (star buttons in the Editor still save code).
      */
     const val SHOW_FAVORITES = true
+
+    /** Show the "Shared with me" card on the Dashboard. */
+    const val SHOW_SHARES = true
 }

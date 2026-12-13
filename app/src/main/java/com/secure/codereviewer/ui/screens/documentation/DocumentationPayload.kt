@@ -130,5 +130,30 @@ data class DocumentationPayload(
                 optimizationFunctions = emptyList()
             )
         }
+        /**
+         * Payload for code another user shared. When the sender's analysis was
+         * shared with it, the reader sees the same explanation and annotated
+         * code; a code-only share (from the editor) falls back to the sender's
+         * note and the raw source.
+         */
+        fun fromShare(
+            senderName: String,
+            note: String?,
+            code: String,
+            fileName: String,
+            createdAt: String,
+            explanation: String? = null,
+            commentedCode: String? = null
+        ): DocumentationPayload {
+            val header = "Shared by $senderName · ${createdAt.take(16).replace('T', ' ')}"
+            val shownCode = commentedCode?.takeIf { it.isNotBlank() } ?: code
+            return DocumentationPayload(
+                explanation = explanation?.takeIf { it.isNotBlank() }
+                    ?: listOfNotNull(header, note?.takeIf { it.isNotBlank() }).joinToString("\n\n"),
+                commentedCode = shownCode,
+                fileName = fileName,
+                analysisFunctions = deriveFunctionsFromCommentedCode(shownCode)
+            )
+        }
     }
 }

@@ -34,16 +34,23 @@ const val CALL_TAG = "function_call"
  *  2. Matches inside comments, string literals and raw strings are discarded
  *     using [codeMask]. The backend *adds* a lot of comments to the code we
  *     display, so skipping them matters here more than it would in normal code.
+ *  3. The function's own definition is skipped too, so only the places where a
+ *     function is *called* look tappable. Everything else in the block stays
+ *     plain text.
  *
- * The function's own definition line also matches, because it contains `(`.
- * Tapping it opens that same function, which is harmless and sometimes useful.
+ * See `docs/CALLABLE_CODE.md` for the old behaviour and how to restore it.
  */
 fun buildCallableCode(code: String, names: Set<String>): AnnotatedString {
     if (names.isEmpty()) return AnnotatedString(code)
 
     val pattern = Regex("\\b(" + names.joinToString("|") { Regex.escape(it) } + ")\\s*\\(")
     val mask = codeMask(code)
-    val matches = pattern.findAll(code).filter { match -> mask[match.range.first] }.toList()
+    val matches = pattern.findAll(code)
+        .filter { match -> mask[match.range.first] }
+        // Definition sites are not linked. To restore the old behaviour (where
+        // the declaration was tappable too), delete the next line.
+        .filterNot { match -> isDefinition(code, mask, match) }
+        .toList()
 
     if (matches.isEmpty()) return AnnotatedString(code)
 
@@ -66,6 +73,62 @@ fun buildCallableCode(code: String, names: Set<String>): AnnotatedString {
         }
     }
 }
+
+/**
+ * True when this `name(` occurrence is the function's own definition rather
+ * than a call to it.
+ *
+ * No parser is involved: the check walks the argument list to its closing `)`
+ * (ignoring parentheses inside comments and strings via [mask]), then looks at
+ * the next real character. A definition is followed by `{`, possibly with
+ * `const` / `noexcept` / `override` / `final` in between. A call is followed by
+ * `;`, `)`, `,`, an operator, or nothing at all.
+ *
+ * Known gap: a bare prototype (`int add(int, int);`) still looks like a call.
+ * Generated code in this app never prints prototypes, so it is not handled.
+ */
+private fun isDefinition(code: String, mask: BooleanArray, match: MatchResult): Boolean {
+    var i = match.range.last + 1
+    // The regex already consumed the opening `(`, so start at depth 1.
+    var depth = 1
+
+    while (i < code.length) {
+        if (mask[i]) {
+            when (code[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) {
+                        i++
+                        break
+                    }
+                }
+            }
+        }
+        i++
+    }
+    if (depth != 0) return false
+
+    while (i < code.length) {
+        val c = code[i]
+        if (c.isWhitespace() || !mask[i]) {
+            i++
+            continue
+        }
+        if (c == '{') return true
+        if (c.isLetter() || c == '_') {
+            val start = i
+            while (i < code.length && (code[i].isLetterOrDigit() || code[i] == '_')) i++
+            if (code.substring(start, i) !in DEFINITION_TAIL_WORDS) return false
+            continue
+        }
+        return false
+    }
+    return false
+}
+
+/** Words that may sit between a definition's `)` and its opening `{`. */
+private val DEFINITION_TAIL_WORDS = setOf("const", "noexcept", "override", "final")
 
 /**
  * One flag per character: `true` where the character is real code, `false`

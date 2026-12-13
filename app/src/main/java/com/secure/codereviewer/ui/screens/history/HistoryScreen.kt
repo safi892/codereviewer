@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secure.codereviewer.data.HistoryEvents
 import com.secure.codereviewer.ui.components.AnalysisHistoryItem
+import com.secure.codereviewer.ui.screens.share.ShareCodeDialog
 import com.secure.codereviewer.ui.theme.*
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -52,6 +53,8 @@ fun HistoryScreen(
     val viewModel: HistoryViewModel = viewModel()
     val listState = rememberLazyListState()
     var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var shareTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
 
     // Recomputed only when the query or the list changes, not on every recomposition.
     val filteredItems by remember {
@@ -245,7 +248,8 @@ fun HistoryScreen(
                                 date = "$sourceLabel · $relativeTime",
                                 status = "Verified",
                                 statusColor = CppThemeSuccess,
-                                onClick = { onItemClick(historyItem) }
+                                onClick = { onItemClick(historyItem) },
+                                onShare = { shareTarget = historyItem }
                             )
 
                             if (index < filteredItems.lastIndex) {
@@ -272,6 +276,20 @@ fun HistoryScreen(
                 }
             }
         }
+    }
+
+    shareTarget?.let { target ->
+        ShareCodeDialog(
+            title = target.title,
+            code = target.inputCode,
+            explanation = target.explanation,
+            commentedCode = target.commentedCode,
+            onDismiss = { shareTarget = null },
+            onSent = { name ->
+                shareTarget = null
+                Toast.makeText(context, "Shared with $name", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 }
 

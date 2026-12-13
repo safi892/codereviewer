@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -20,13 +21,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.secure.codereviewer.AppConfig
 import com.secure.codereviewer.ui.components.*
+import com.secure.codereviewer.ui.theme.CppThemePrimary
+import com.secure.codereviewer.ui.theme.CppThemePrimarySubtle
+import com.secure.codereviewer.ui.theme.CppThemeWarning
+import com.secure.codereviewer.ui.theme.CppThemeWarningSubtle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     onNewAnalysis: () -> Unit,
     onOpenEditor: () -> Unit,
-    onOpenFavorites: () -> Unit
+    onOpenFavorites: () -> Unit,
+    onOpenShared: () -> Unit,
+    onOpenSentShares: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -85,14 +92,39 @@ fun DashboardScreen(
                         gradientColors = listOf(Color(0xFF1F2933), Color(0xFF52606D))
                     )
                 }
-                if (AppConfig.SHOW_FAVORITES) {
-                    ActionCard(
-                        title = "Favourites",
-                        icon = Icons.Default.Star,
-                        onClick = onOpenFavorites,
-                        modifier = Modifier.fillMaxWidth(),
-                        gradientColors = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
-                    )
+            }
+
+            if (AppConfig.SHOW_FAVORITES || AppConfig.SHOW_SHARES) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("Library")
+                    if (AppConfig.SHOW_FAVORITES) {
+                        DashboardLinkCard(
+                            title = "Favourites",
+                            subtitle = "Code you saved for later",
+                            icon = Icons.Default.Star,
+                            iconTint = CppThemeWarning,
+                            iconBackground = CppThemeWarningSubtle,
+                            onClick = onOpenFavorites
+                        )
+                    }
+                    if (AppConfig.SHOW_SHARES) {
+                        DashboardLinkCard(
+                            title = "Shared with me",
+                            subtitle = "Code other users sent you",
+                            icon = Icons.Default.Share,
+                            iconTint = CppThemePrimary,
+                            iconBackground = CppThemePrimarySubtle,
+                            onClick = onOpenShared
+                        )
+                        DashboardLinkCard(
+                            title = "Shared by me",
+                            subtitle = "Code you sent to other users",
+                            icon = Icons.Default.Share,
+                            iconTint = CppThemePrimary,
+                            iconBackground = CppThemePrimarySubtle,
+                            onClick = onOpenSentShares
+                        )
+                    }
                 }
             }
 

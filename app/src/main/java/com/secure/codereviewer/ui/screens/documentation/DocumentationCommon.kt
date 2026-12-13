@@ -124,7 +124,7 @@ internal fun CallableHint(visible: Boolean, hasFunctions: Boolean) {
         text = if (hasFunctions) {
             "Tap an underlined function name to open its full docs."
         } else {
-            "This result has no per-function data, so calls are not tappable. Re-run Analyze against the updated backend."
+            "No per-function details were saved for this code, so function names are not tappable."
         },
         style = MaterialTheme.typography.labelSmall,
         color = if (hasFunctions) CppThemeTextSecondary else CppThemeTextTertiary,

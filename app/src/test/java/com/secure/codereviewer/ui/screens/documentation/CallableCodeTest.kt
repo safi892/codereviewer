@@ -26,10 +26,20 @@ class CallableCodeTest {
     }
 
     @Test
-    fun `the declaration site is also annotated`() {
+    fun `the declaration site is not annotated`() {
         val code = "double calculateTotal(const vector<double>& marks) { return 0; }"
 
-        assertEquals(listOf("calculateTotal"), tags(code, "calculateTotal"))
+        assertTrue(tags(code, "calculateTotal").isEmpty())
+        // Old behaviour, before definitions were excluded — restore by deleting
+        // the `filterNot { isDefinition(...) }` line in buildCallableCode:
+        // assertEquals(listOf("calculateTotal"), tags(code, "calculateTotal"))
+    }
+
+    @Test
+    fun `a definition followed by const or a newline is not annotated`() {
+        val code = "int size() const {\n    return 0;\n}\nint other()\n{\n    return 1;\n}"
+
+        assertTrue(tags(code, "size", "other").isEmpty())
     }
 
     @Test
@@ -118,9 +128,10 @@ class CallableCodeTest {
 
         assertEquals(
             listOf(
-                // The definition line is a valid target too, hence computeResults
-                // appears once before the seven call sites.
-                "computeResults", "calculateTotal", "calculateAverage",
+                // The definition line is skipped now, so computeResults appears
+                // only where it is called (nowhere in this body) — every entry
+                // below is a call site.
+                "calculateTotal", "calculateAverage",
                 "calculatePercentage", "calculateGrade", "inputMarks",
                 "printReport", "printClassSummary"
             ),
