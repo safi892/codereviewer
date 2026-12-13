@@ -80,6 +80,7 @@ Chapters 21–24 are reference manuals rather than a linear story. Use them when
 | [ANDROID.md](ANDROID.md) | Minimal integration notes for the analyze/register/login flows |
 | [ANDROID_HISTORY.md](ANDROID_HISTORY.md) | History endpoint contract and pagination |
 | [SHARING.md](SHARING.md) | Code sharing between users end to end: table, API, service rules, Android screens, tests |
+| [features/](features/README.md) | Per-functionality UI + data guides: where each feature shows, how to restyle it, hide/unhide it, and reuse it on other screens |
 | [SHARING_UI.md](SHARING_UI.md) | Sharing screens: where they show, restyling, hide/unhide switches |
 | [CALLABLE_CODE.md](CALLABLE_CODE.md) | How function names in the code block become tappable, and how to link definitions again |
 | [SETUP.md](SETUP.md) | How the Python backend is installed and started |
