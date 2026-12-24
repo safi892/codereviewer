@@ -19,6 +19,17 @@ data class CreateShareRequest(
     val commentedCode: String? = null
 )
 
+data class ReturnShareRequest(
+    @SerializedName("code")
+    val code: String,
+    @SerializedName("note")
+    val note: String? = null,
+    @SerializedName("explanation")
+    val explanation: String? = null,
+    @SerializedName("commented_code")
+    val commentedCode: String? = null
+)
+
 /** Someone you can send code to. The backend only exposes names, never emails. */
 data class ShareRecipient(
     @SerializedName("id")
@@ -59,7 +70,15 @@ data class ShareItem(
     @SerializedName("created_at")
     val createdAt: String,
     @SerializedName("read_at")
-    val readAt: String? = null
+    val readAt: String? = null,
+    @SerializedName("parent_share_id")
+    val parentShareId: Int? = null,
+    @SerializedName("parent_title")
+    val parentTitle: String? = null,
+    @SerializedName("returned_at")
+    val returnedAt: String? = null,
+    @SerializedName("returned_by_name")
+    val returnedByName: String? = null
 )
 
 data class ShareListResponse(
@@ -108,4 +127,28 @@ data class ShareStats(
 data class ShareActionResponse(
     @SerializedName("message")
     val message: String = ""
+)
+
+data class ShareUpdateItem(
+    @SerializedName("id")
+    val id: Int = 0,
+    @SerializedName("share_id")
+    val shareId: Int = 0,
+    @SerializedName("updated_by")
+    val updatedBy: Int = 0,
+    @SerializedName("updated_by_name")
+    val updatedByName: String = "",
+    @SerializedName("code")
+    val code: String = "",
+    @SerializedName("note")
+    val note: String? = null,
+    @SerializedName("created_at")
+    val createdAt: String = ""
+)
+
+data class ShareUpdateHistoryResponse(
+    @SerializedName("share_id")
+    val shareId: Int = 0,
+    @SerializedName("updates")
+    val updates: List<ShareUpdateItem> = emptyList()
 )

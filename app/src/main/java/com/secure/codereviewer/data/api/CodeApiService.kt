@@ -107,6 +107,17 @@ interface CodeApiService {
         @Path("id") id: Int
     ): Response<ShareItem>
 
+    @POST("shares/{id}/return")
+    suspend fun returnShare(
+        @Path("id") id: Int,
+        @Body request: ReturnShareRequest
+    ): Response<ShareItem>
+
+    @GET("shares/{id}/history")
+    suspend fun getShareHistory(
+        @Path("id") id: Int
+    ): Response<ShareUpdateHistoryResponse>
+
     @DELETE("shares/{id}")
     suspend fun deleteShare(
         @Path("id") id: Int

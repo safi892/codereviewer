@@ -2,13 +2,17 @@ package com.secure.codereviewer.ui.screens.share
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -19,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.secure.codereviewer.data.api.ShareItem
 import com.secure.codereviewer.data.api.ShareStats
+import com.secure.codereviewer.data.api.ShareUpdateItem
+import com.secure.codereviewer.data.repository.ShareRepository
 import com.secure.codereviewer.ui.theme.CppThemePrimary
 import com.secure.codereviewer.ui.theme.CppThemePrimarySubtle
 import com.secure.codereviewer.ui.theme.CppThemeTextPrimary
@@ -106,7 +112,9 @@ internal fun ShareCard(
     item: ShareItem,
     sent: Boolean,
     onOpen: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEditAndSendBack: (() -> Unit)? = null,
+    onViewHistory: (() -> Unit)? = null
 ) {
     // The other person: sender in the inbox, recipient in the sent list.
     val counterpart = (if (sent) item.recipientName else item.senderName).ifBlank { "Unknown" }
@@ -166,6 +174,41 @@ internal fun ShareCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val returnLabel = when {
+                        item.returnedAt != null ->
+                            "Returned · Updated by ${item.returnedByName?.ifBlank { null } ?: counterpart}"
+                        !sent && item.parentShareId != null -> "Returned code"
+                        else -> null
+                    }
+                    if (returnLabel != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = returnLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CppThemePrimary
+                        )
+                    }
+                }
+                if (item.returnedAt != null && onViewHistory != null) {
+                    IconButton(onClick = onViewHistory) {
+                        Icon(
+                            Icons.Default.History,
+                            contentDescription = "Update history",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                if (onEditAndSendBack != null) {
+                    IconButton(onClick = onEditAndSendBack) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Edit and send back",
+                            tint = CppThemePrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
@@ -208,6 +251,118 @@ internal fun ShareCard(
             }
         }
     }
+}
+
+@Composable
+internal fun ShareHistoryDialog(
+    shareId: Int,
+    title: String,
+    repository: ShareRepository,
+    onDismiss: () -> Unit
+) {
+    var updates by remember { mutableStateOf<List<ShareUpdateItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(shareId) {
+        isLoading = true
+        errorMessage = null
+        repository.history(shareId)
+            .onSuccess { updates = it }
+            .onFailure { errorMessage = it.message ?: "Could not load update history" }
+        isLoading = false
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Column {
+                Text(
+                    "Update history",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CppThemeTextPrimary
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CppThemeTextTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            when {
+                isLoading -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                }
+                errorMessage != null -> Text(
+                    errorMessage ?: "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                updates.isEmpty() -> Text(
+                    "No updates recorded yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CppThemeTextTertiary
+                )
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(updates, key = { it.id }) { update ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    "${update.updatedByName.ifBlank { "Unknown" }} · ${displayDate(update.createdAt)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CppThemePrimary
+                                )
+                                if (!update.note.isNullOrBlank()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        update.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    update.code,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        lineHeight = 16.sp
+                                    ),
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = CppThemeTextPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
 
 private fun displayDate(iso: String): String = iso.take(16).replace('T', ' ')

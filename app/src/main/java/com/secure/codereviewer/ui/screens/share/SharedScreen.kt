@@ -42,7 +42,8 @@ import kotlinx.coroutines.launch
 fun SharedScreen(
     onBack: () -> Unit,
     onOpen: (ShareItem) -> Unit,
-    sent: Boolean = false
+    sent: Boolean = false,
+    onEditAndSendBack: (ShareItem) -> Unit = {}
 ) {
     val repository = remember { ShareRepository() }
     val scope = rememberCoroutineScope()
@@ -51,6 +52,7 @@ fun SharedScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var historyItem by remember { mutableStateOf<ShareItem?>(null) }
 
     LaunchedEffect(reloadKey, sent) {
         isLoading = items.isEmpty()
@@ -149,6 +151,8 @@ fun SharedScreen(
                         ShareCard(
                             item = item,
                             sent = sent,
+                            onEditAndSendBack = { onEditAndSendBack(item) },
+                            onViewHistory = { historyItem = item },
                             onOpen = {
                                 scope.launch {
                                     if (!sent) {
@@ -176,6 +180,15 @@ fun SharedScreen(
                 }
             }
         }
+    }
+
+    historyItem?.let { item ->
+        ShareHistoryDialog(
+            shareId = item.id,
+            title = item.title,
+            repository = repository,
+            onDismiss = { historyItem = null }
+        )
     }
 }
 

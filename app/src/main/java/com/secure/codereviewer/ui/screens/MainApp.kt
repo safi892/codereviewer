@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.secure.codereviewer.data.api.ShareItem
 import com.secure.codereviewer.data.local.AuthStorage
 import com.secure.codereviewer.ui.components.AppBottomNavigation
 import com.secure.codereviewer.ui.screens.codeinput.CodeInputScreen
@@ -66,6 +67,9 @@ fun CodeReviewerApp() {
     // analyses carry function arrays; history rows carry only the summary fields.
     var pendingDoc by remember { mutableStateOf<DocumentationPayload?>(null) }
     var docOriginScreen by remember { mutableStateOf(Screen.Editor) }
+    // Non-null while editing a share to send updated code back in place.
+    var pendingReturnShare by remember { mutableStateOf<ShareItem?>(null) }
+    var pendingReturnOrigin by remember { mutableStateOf(Screen.Shared) }
 
     LaunchedEffect(currentScreen) {
         if (currentScreen == Screen.Splash) {
@@ -88,7 +92,10 @@ fun CodeReviewerApp() {
             if (showBottomBar) {
                 AppBottomNavigation(
                     currentScreen = currentScreen,
-                    onScreenChange = { currentScreen = it }
+                    onScreenChange = {
+                        pendingReturnShare = null
+                        currentScreen = it
+                    }
                 )
             }
         }
@@ -151,7 +158,10 @@ fun CodeReviewerApp() {
                     }
                 )
                 Screen.Editor -> EditorScreen(
-                    onBack = { currentScreen = Screen.Dashboard },
+                    onBack = {
+                        pendingReturnShare = null
+                        currentScreen = Screen.Dashboard
+                    },
                     onFileSaved = { _ -> },
                     onOpenMultiFile = { currentScreen = Screen.MultiFile },
                     initialContent = pendingEditorContent,
@@ -165,7 +175,19 @@ fun CodeReviewerApp() {
                         pendingDoc = payload
                         docOriginScreen = Screen.Editor
                         currentScreen = Screen.Documentation
-                    }
+                    },
+                    returnShareId = pendingReturnShare?.id,
+                    returnRecipientName = if (pendingReturnOrigin == Screen.SentShares) {
+                        pendingReturnShare?.recipientName
+                    } else {
+                        pendingReturnShare?.senderName
+                    },
+                    onReturnSent = {
+                        val dest = pendingReturnOrigin
+                        pendingReturnShare = null
+                        currentScreen = dest
+                    },
+                    onClearReturnShare = { pendingReturnShare = null }
                 )
                 Screen.Favorites -> FavoritesScreen(
                     onBack = { currentScreen = Screen.Dashboard },
@@ -196,6 +218,14 @@ fun CodeReviewerApp() {
                         )
                         docOriginScreen = origin
                         currentScreen = Screen.Documentation
+                        },
+                        onEditAndSendBack = { item ->
+                            pendingEditorContent = item.code
+                            pendingEditorFileName = item.title
+                            pendingEditorContentKey += 1
+                            pendingReturnShare = item
+                            pendingReturnOrigin = origin
+                            currentScreen = Screen.Editor
                         }
                     )
                 }

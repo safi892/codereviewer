@@ -4,10 +4,12 @@ import com.google.gson.Gson
 import com.secure.codereviewer.data.api.ApiErrorResponse
 import com.secure.codereviewer.data.api.CreateShareRequest
 import com.secure.codereviewer.data.api.RetrofitClient
+import com.secure.codereviewer.data.api.ReturnShareRequest
 import com.secure.codereviewer.data.api.ShareItem
 import com.secure.codereviewer.data.api.ShareListResponse
 import com.secure.codereviewer.data.api.ShareRecipient
 import com.secure.codereviewer.data.api.ShareStats
+import com.secure.codereviewer.data.api.ShareUpdateItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.Response
@@ -32,6 +34,35 @@ class ShareRepository {
                 CreateShareRequest(
                     recipientId = recipientId,
                     title = title,
+                    code = code,
+                    note = note,
+                    explanation = explanation?.takeIf { it.isNotBlank() },
+                    commentedCode = commentedCode?.takeIf { it.isNotBlank() }
+                )
+            )
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
+            } else {
+                Result.failure(Exception(errorMessage(response)))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Send updated code back to the original sender of [shareId]. */
+    suspend fun returnShare(
+        shareId: Int,
+        code: String,
+        explanation: String? = null,
+        commentedCode: String? = null,
+        note: String? = null
+    ): Result<ShareItem> = withContext(Dispatchers.IO) {
+        try {
+            val response = RetrofitClient.api.returnShare(
+                id = shareId,
+                request = ReturnShareRequest(
                     code = code,
                     note = note,
                     explanation = explanation?.takeIf { it.isNotBlank() },
@@ -125,6 +156,21 @@ class ShareRepository {
             Result.failure(e)
         }
     }
+
+    suspend fun history(shareId: Int): Result<List<ShareUpdateItem>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val response = RetrofitClient.api.getShareHistory(shareId)
+                val body = response.body()
+                if (response.isSuccessful && body != null) {
+                    Result.success(body.updates)
+                } else {
+                    Result.failure(Exception(errorMessage(response)))
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
 
     suspend fun delete(id: Int): Result<Unit> = withContext(Dispatchers.IO) {
         try {

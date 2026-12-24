@@ -70,8 +70,10 @@ fun ShareCodeDialog(
     var isLoading by remember { mutableStateOf(true) }
     var sendingTo by remember { mutableStateOf<Int?>(null) }
     var query by remember { mutableStateOf("") }
+    var customTitle by remember(title) { mutableStateOf(title) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var retryKey by remember { mutableIntStateOf(0) }
+    val resolvedTitle = customTitle.trim().ifBlank { title }
 
     // Search runs on the server: the database can hold far more users than one
     // page, so filtering only the first page would hide real people. The short
@@ -101,7 +103,7 @@ fun ShareCodeDialog(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "They get a copy of \"$title\" in Shared with me.",
+                    "They get a copy of \"$resolvedTitle\" in Shared with me.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -111,6 +113,17 @@ fun ShareCodeDialog(
         },
         text = {
             Column {
+                OutlinedTextField(
+                    value = customTitle,
+                    onValueChange = { if (it.length <= 200) customTitle = it },
+                    label = { Text("Title (optional)") },
+                    placeholder = { Text(title) },
+                    singleLine = true,
+                    enabled = sendingTo == null,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -186,7 +199,7 @@ fun ShareCodeDialog(
                                     scope.launch {
                                         repository.share(
                                             recipientId = user.id,
-                                            title = title,
+                                            title = resolvedTitle,
                                             code = code,
                                             explanation = explanation,
                                             commentedCode = commentedCode

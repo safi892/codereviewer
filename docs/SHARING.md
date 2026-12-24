@@ -17,7 +17,8 @@ behaviour actually lives.
 | Documentation screen | share icon in the top bar | the file name, the code on screen, the explanation, the annotated code |
 | Editor | **More → Share code** | the file name and the current editor text only (the editor has no analysis) |
 | Dashboard → Shared with me | reads the inbox | — |
-| Shared with me → tap an item | opens it **in the Documentation screen** (never the Editor) | — |
+| Shared with me → tap an item | opens it **in the Documentation screen** | — |
+| Shared with me → pencil icon | opens the code in the **Editor** to send updated code back | `POST /shares/{id}/return` with the edited code |
 
 The recipient sees the sender's display name and a time stamp, never an email address.
 Shared code is treated as untrusted plain text: it is only ever rendered as text, never
@@ -402,6 +403,24 @@ sharing-specific unit tests; the screens were checked manually on an emulator.
 - Duplicate display names are shown as-is; the id is the only identity.
 - Sharing from the Editor sends no analysis, so the recipient sees only the code plus
   "Shared by …".
+
+---
+
+## 8.5 Sending updated code back (in-place + history)
+
+Both the recipient and the original sender can edit and update the **same share** in
+place (no duplicate row is created):
+
+- `POST /shares/{id}/return` (sender or recipient, else 404) updates `code_shares`
+  in place (`code`, `note`, `explanation`, `commented_code`, `returned_at`) and
+  preserves `id`, `sender_id`, `recipient_id`, `title`, and `read_at`.
+- Each update is appended to `code_share_updates` and returned newest-first by
+  `GET /shares/{id}/history`.
+- Android shows a **pencil (Edit)** button on both **Shared with me** and
+  **Shared by me** cards, a `"Returned · Updated by {name}"` badge, and a
+  **History** icon button opening `ShareHistoryDialog`.
+- See [SHARE_UPDATES_AND_HISTORY.md](SHARE_UPDATES_AND_HISTORY.md) for full details,
+  customization options, and removal/rollback steps.
 
 ---
 

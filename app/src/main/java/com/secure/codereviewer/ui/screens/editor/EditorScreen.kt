@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.secure.codereviewer.data.repository.ShareRepository
 import com.secure.codereviewer.ui.screens.documentation.DocumentationPayload
 import com.secure.codereviewer.ui.screens.share.ShareCodeDialog
 import com.secure.codereviewer.ui.theme.*
@@ -51,6 +52,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 
 private const val EDITOR_SYNC_DEBOUNCE_MS = 250L
 
@@ -78,14 +80,21 @@ fun EditorScreen(
     initialFileName: String? = null,
     initialContentKey: Int = 0,
     onInitialContentConsumed: () -> Unit = {},
-    onOpenDocumentation: ((DocumentationPayload) -> Unit)? = null
+    onOpenDocumentation: ((DocumentationPayload) -> Unit)? = null,
+    returnShareId: Int? = null,
+    returnRecipientName: String? = null,
+    onReturnSent: () -> Unit = {},
+    onClearReturnShare: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val resolver = context.contentResolver
     val editorViewModel: EditorViewModel = viewModel()
+    val shareRepository = remember { ShareRepository() }
+    val scope = rememberCoroutineScope()
     var editorRef by remember { mutableStateOf<CodeEditor?>(null) }
     var showShareDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var isSendingReturn by remember { mutableStateOf(false) }
 
     // Typing fires ContentChangeEvent on every keystroke. We only emit a cheap signal here
     // and take ONE text snapshot after the user pauses, instead of copying the whole
@@ -97,7 +106,10 @@ fun EditorScreen(
     val openFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        if (uri != null) editorViewModel.loadFile(uri, resolver)
+        if (uri != null) {
+            onClearReturnShare()
+            editorViewModel.loadFile(uri, resolver)
+        }
     }
 
     val saveFileLauncher = rememberLauncherForActivityResult(
@@ -204,7 +216,10 @@ fun EditorScreen(
                     LabeledTopBarAction(
                         icon = Icons.Default.Add,
                         label = "New",
-                        onClick = { editorViewModel.newFile() }
+                        onClick = {
+                            onClearReturnShare()
+                            editorViewModel.newFile()
+                        }
                     )
                     LabeledTopBarAction(
                         icon = Icons.Default.FolderOpen,
@@ -257,6 +272,52 @@ fun EditorScreen(
                             expanded = showMoreMenu,
                             onDismissRequest = { showMoreMenu = false }
                         ) {
+                            if (returnShareId != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (isSendingReturn) "Sending back..."
+                                            else "Send back to ${returnRecipientName?.ifBlank { "sender" } ?: "sender"}"
+                                        )
+                                    },
+                                    enabled = !isSendingReturn,
+                                    onClick = {
+                                        showMoreMenu = false
+                                        editorViewModel.syncFromEditor(editorRef?.text?.toString())
+                                        val code = editorRef?.text?.toString()
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: editorViewModel.currentContent
+                                        if (code.isBlank()) {
+                                            Toast.makeText(context, "Nothing to send", Toast.LENGTH_SHORT).show()
+                                            return@DropdownMenuItem
+                                        }
+                                        isSendingReturn = true
+                                        scope.launch {
+                                            shareRepository.returnShare(
+                                                shareId = returnShareId,
+                                                code = code,
+                                                explanation = editorViewModel.lastExplanation,
+                                                commentedCode = editorViewModel.lastCommentedCode
+                                            ).onSuccess {
+                                                isSendingReturn = false
+                                                Toast.makeText(
+                                                    context,
+                                                    "Updated code sent back to ${returnRecipientName?.ifBlank { "sender" } ?: "sender"}",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                onReturnSent()
+                                            }.onFailure { error ->
+                                                isSendingReturn = false
+                                                Toast.makeText(
+                                                    context,
+                                                    error.message ?: "Could not send code back",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Share code") },
                                 onClick = {
