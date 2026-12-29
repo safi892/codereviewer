@@ -236,7 +236,6 @@ Authentication works, but the storage is **development-grade**. In order of risk
 | No token expiry handling | `isLoggedIn` boolean | Stale sessions look valid | Validate `/auth/me` at startup; on 401 clear and redirect |
 | No refresh tokens | none | Long sessions die abruptly | Add refresh flow or re-login prompt |
 | Weak client password rule (6 chars) | client-side only | Encourages weak passwords | Enforce server-side; consider zxcvbn-style checks |
-| Docs mismatch | `docs/AUTH.md` recommends encrypted storage | Future maintainers may assume it is done | Update docs or implement it |
 
 None of these are unusual for a prototype, but they should be resolved before any public release.
 

@@ -17,8 +17,8 @@ This note records what the detection does now, and exactly how to undo the last 
 | `CallableCode.kt` | `buildCallableCode(code, names)` → `AnnotatedString`; `codeMask`; `isDefinition`; `CallableCodeBlock` composable |
 | `OverviewTab.kt` | Overview tab code card → `CallableCodeBlock(..., onCallClick = ...)` |
 | `CodeTab.kt` | Code tab → `CallableCodeBlock(..., enableCalls, callableNames, onCallClick)` |
-| `DocumentationScreen.kt` | `callableNames` default `emptySet()` → `buildCallableCode` returns plain text |
-| `DocumentationPayload.kt` | `analysisFunctions = deriveFunctionsFromCommentedCode(...)` supplies `callableNames` |
+| `DocumentationScreen.kt` | computes `callableNames` from payload function lists; sets `enableCalls` for both annotated views |
+| `DocumentationPayload.kt` | factories populate `analysisFunctions` / `optimizationFunctions`; `deriveFunctionsFromCommentedCode(...)` supplies the fallback |
 | `app/src/test/.../CallableCodeTest.kt` | 13 JVM tests guarding the rules below |
 
 Tap → `DocumentationScreen` looks the name up in `functions` and opens
@@ -72,7 +72,7 @@ backend result / shared code
   -> analyze + commented code arrives
   -> DocumentationPayload: analysisFunctions = deriveFunctionsFromCommentedCode(commentedCode)
        (parses the Doxygen "Function: <name>" blocks; fallback when server sends no functions)
-  -> DocumentationScreen: callableNames = (analysisFunctions + optimizationFunctions).map { name }
+  -> DocumentationScreen: callableNames = (analysisFunctions + optimizationFunctions).map { name }.toSet()
   -> OverviewTab / CodeTab: if (enableCalls && callableNames.isNotEmpty())
          CallableCodeBlock(code, callableNames, onCallClick)   else plain Text(...)
   -> buildCallableCode(code, names): underline matches that pass rules 1-3 above
@@ -120,12 +120,21 @@ The three pieces inside `CallableCode.kt`, in order:
 Rendering/click (`CallableCodeBlock`): a `ClickableText` in monospace 12.5sp inside the
 same surface/padding as the plain `Text` it replaces, horizontally scrollable. On click,
 `getStringAnnotations(CALL_TAG, start = offset, end = offset)` returns the tapped name;
-no annotation at that offset → nothing happens. The names set is remembered
+no annotation at that offset → nothing happens. The tappable code is remembered
 (`remember(code, names)`), so it only recomputes when the code or dictionary changes.
 
-Note `enableCalls = isShowingCommentedCode` in `DocumentationScreen`: links are only
-active on the commented-code view. The optimized view and any tab with no function data
-fall back to the plain `Text` block (`else` branch in both tabs).
+Note how `DocumentationScreen` sets `enableCalls`:
+
+```kotlin
+val isShowingCommentedCode = SHOW_CALLABLE_CALLS &&
+    activeCode.isNotBlank() &&
+    (activeCode == commentedCode || activeCode == optimizedCode)
+```
+
+Links are active on **both** annotated views: the original commented code and the
+optimized rewrite. `SHOW_CALLABLE_CALLS = true`; setting it to `false`, or having no
+function names for the shown text, falls back to the plain `Text` block (`else` branch
+in both tabs).
 
 ---
 
@@ -239,7 +248,10 @@ cd /Volumes/Data/saffi/codeReviewer
 | `a definition followed by const or a newline is not annotated` | `int size() const {`, and `{` on the next line |
 | `two occurrences produce two annotations` | repeated calls |
 | `a name without a parenthesis is not annotated` | prose is ignored |
-| `a name in a line comment / block comment / string / raw string is not annotated` | `codeMask` |
+| `a name in a line comment is not annotated` | `codeMask` |
+| `a name in a block comment is not annotated` | `codeMask` |
+| `a name in a string literal is not annotated` | `codeMask` |
+| `a name in a raw string is not annotated` | `codeMask` |
 | `an escaped quote does not end the string early` | mask edge case |
 | `unknown names are left alone` | names not in the dictionary |
 | `an empty dictionary renders the original text unchanged` | plain code path |

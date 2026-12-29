@@ -42,7 +42,7 @@ new code should follow the `CodeRepository`/`ShareRepository` pattern
 - Top-bar actions: the dropdown items and their icons in `EditorScreen.kt`.
 - Validation error/fix UI: state comes from `EditorViewModel.uiState`-style fields;
   colours are `MaterialTheme.colorScheme.error` etc. at the call site.
-- CodeInput cards/buttons: `UploadCard` (SharedComponents.kt:169) is shared —
+- CodeInput cards/buttons: `UploadCard` in `SharedComponents.kt` is shared —
   restyle there affects every upload surface; per-screen text/icons are arguments.
 
 ## Hide / unhide

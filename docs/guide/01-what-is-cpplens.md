@@ -20,8 +20,9 @@ This is the single most important idea to understand before reading any code:
 │  • UI, editor, navigation    │                           │  • /analyze                  │
 │  • login + token storage     │                           │  • /validate-code            │
 │  • sends code, shows results │                           │  • /optimize                 │
-│  • caches history offline    │                           │  • /analyze/history          │
-└──────────────────────────────┘                           │  • /auth/*                   │
+│  • caches history offline    │                           │  • /defects, /deduplicate    │
+│  • sharing + quizzes         │                           │  • /shares/*, /quizzes/*     │
+└──────────────────────────────┘                           │  • /users/top, /auth/*       │
                                                            └──────────────────────────────┘
 ```
 
@@ -47,6 +48,11 @@ The backend’s contract is documented in [../API.md](../API.md), [../AUTH.md](.
 | Read the results | Documentation screen | Three tabs: Overview, Explanation, Code |
 | Copy results | Documentation / results sheet | Android clipboard |
 | Re-open results in the editor | Documentation → Open in Code Editor | Navigation back to Editor with new content |
+| Find deterministic defects | Editor analysis | `POST /defects` |
+| Remove duplicates across files | Editor → Multi-file dedupe | `POST /deduplicate` |
+| Save favourites | Editor star / Favourites card | Local SQLite (`FavoritesDbHelper`) |
+| Share code with another user | Documentation share icon, Shared with me / Shared by me | `POST /shares`, inbox/sent/stats/history/read/return/delete |
+| Create, submit and grade quizzes | Dashboard → Coding Quizzes | 6 `/quizzes/*` endpoints |
 | Browse past analyses | History tab | `GET /analyze/history` with pagination + local cache |
 | Review/change account, log out | Settings | `POST /auth/logout`, local storage cleared |
 
@@ -55,7 +61,7 @@ The backend’s contract is documented in [../API.md](../API.md), [../AUTH.md](.
 Setting expectations correctly prevents a lot of confusion:
 
 - **Not a compiler.** It never builds or runs your C++.
-- **Not offline.** Analysis, optimization, validation and history all need the server. Only the *last fetched page* of history is cached.
+- **Not offline.** Analysis, optimization, validation, sharing and quizzes all need the server. Only the *last fetched page* of history is cached; favourites live in local SQLite.
 - **Not a git client.** There is no repository, branch or diff support.
 - **Not a multi-language editor.** The syntax grammar loaded is C++ (`source.cpp`); the backend is C++-focused too.
 - **Not using Android Navigation.** Screens are switched by a hand-written `enum` + `when` block (see [chapter 04](04-startup-and-navigation.md)).
@@ -128,9 +134,9 @@ If the user also enabled the optimizer (or pressed **Optimize**), the app additi
 | Target/compile SDK | 36 |
 | Editor library | Sora Editor 0.23.0 + TextMate grammar |
 | Networking | Retrofit 2.11 + OkHttp + Gson |
-| Local persistence | `SharedPreferences` (auth) + one JSON file (history cache) |
-| Navigation | Custom `enum Screen` state machine |
-| Tests | Only the two generated template tests |
+| Local persistence | `SharedPreferences` (auth) + one JSON file (history cache) + local SQLite (favourites) |
+| Navigation | Custom `enum Screen` state machine (20 routes) |
+| Tests | 5 JVM test files (27 tests) + 1 instrumented template |
 | Backend | Separate Python service, configured in `local.properties` |
 
 ## Where the app starts

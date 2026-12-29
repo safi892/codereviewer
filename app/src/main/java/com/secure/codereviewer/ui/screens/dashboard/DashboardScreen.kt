@@ -9,7 +9,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -33,7 +35,9 @@ fun DashboardScreen(
     onOpenEditor: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenShared: () -> Unit,
-    onOpenSentShares: () -> Unit
+    onOpenSentShares: () -> Unit,
+    onOpenQuizzes: () -> Unit = {},
+    onOpenTopUsers: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -125,6 +129,22 @@ fun DashboardScreen(
                             onClick = onOpenSentShares
                         )
                     }
+                    DashboardLinkCard(
+                        title = "Coding Quizzes",
+                        subtitle = "Post questions, submit C++ & view reports",
+                        icon = Icons.Default.Quiz,
+                        iconTint = CppThemePrimary,
+                        iconBackground = CppThemePrimarySubtle,
+                        onClick = onOpenQuizzes
+                    )
+                    DashboardLinkCard(
+                        title = "Top Users",
+                        subtitle = "Most active C++ reviewers",
+                        icon = Icons.Default.EmojiEvents,
+                        iconTint = CppThemeWarning,
+                        iconBackground = CppThemeWarningSubtle,
+                        onClick = onOpenTopUsers
+                    )
                 }
             }
 

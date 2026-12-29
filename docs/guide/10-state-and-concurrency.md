@@ -10,10 +10,10 @@ This chapter explains **who owns what state**, **which thread runs what**, and *
 
 | Kind | Where it lives | Lifetime | Examples |
 |---|---|---|---|
-| **Navigation state** | `remember` in `CodeReviewerApp` | Activity instance | `currentScreen`, `pendingEditorContent`, `pendingDoc*` |
+| **Navigation state** | `remember` in `CodeReviewerApp` | Activity instance | `currentScreen`, `pendingEditorContent`, `pendingEditorFileName`, `pendingEditorContentKey`, `pendingDoc`, `docOriginScreen`, `pendingReturnShare`, `pendingReturnOrigin`, `activeQuizId` |
 | **Screen state** | ViewModel | Activity (because no Navigation) | `EditorViewModel.currentContent`, `HistoryViewModel.items` |
-| **Transient UI state** | `remember` inside a screen | Composition | `query` in History, `email`/`password` in Login, `selectedTab` |
-| **Persistent state** | `SharedPreferences`, cache file | Until cleared | token, user, history cache |
+| **Transient UI state** | `remember` inside a screen | Composition | `query` in History, `email`/`password` in Login, `selectedTab`, selected card/tab in quiz and share screens |
+| **Persistent state** | `SharedPreferences`, cache file, SQLite | Until cleared | token, user, history cache, favourites |
 
 ### The rule of thumb used here
 
@@ -37,6 +37,7 @@ This chapter explains **who owns what state**, **which thread runs what**, and *
 | `TextMateLanguage.create` | Default | CPU work |
 | History mapping, regex | Default | CPU work |
 | First `SharedPreferences` read | IO | Disk |
+| Favourites SQLite read/write (`FavoritesDbHelper`) | IO (callers in `FavoritesScreen`) | Blocking disk |
 | Debounce/collect pipelines | Main by default in `viewModelScope`/`LaunchedEffect` | They only set state; no blocking work |
 
 ### How the app enforces it
@@ -79,13 +80,15 @@ Analyze button ──▶ syncFromEditor(flush) ──▶ analyzeCurrentCode()
                                                    │ snapshot code
                                                    ▼
                                           coroutineScope {
-                                            async { /optimize }   (optional)
+                                            async { /defects }    (supplementary)
+                                            async { /optimize }   (only if flag is on)
                                             /analyze
                                           }
 ```
 
 - Concurrent, not sequential.
 - Structured concurrency guarantees no orphan request if one fails.
+- `/optimize` and `/defects` are optional: their failure returns `null` and keeps the analysis. `isOptimizationEnabled` defaults to `false` and has no visible switch, so the Optimize button is the main `/optimize` path.
 
 ---
 
@@ -95,7 +98,7 @@ Analyze button ──▶ syncFromEditor(flush) ──▶ analyzeCurrentCode()
 |---|---|---|---|
 | `lifecycleScope` | `MainActivity` | Activity destroyed | Grammar preload |
 | `viewModelScope` | `EditorViewModel`, `HistoryViewModel` | ViewModel cleared (Activity finish) | Analysis, validation, history, file I/O |
-| `rememberCoroutineScope` | Login, Signup, Settings, CodeInput | Composable leaves composition | Form submits, file read |
+| `rememberCoroutineScope` | Login, Signup, Settings, CodeInput, Favorites, Shared, Editor, MultiFile, Quiz screens, Share dialog | Composable leaves composition | Form submits, file read, share/return, quiz actions, favourites delete |
 | `LaunchedEffect` | Compose | Composable leaves or key changes | Splash, editor sync, list pagination |
 | `coroutineScope { }` | inside `analyzeCurrentCode` | Block completes / child fails | Group analyze + optimize |
 

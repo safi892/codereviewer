@@ -25,6 +25,10 @@ import com.secure.codereviewer.ui.screens.editor.EditorScreen
 import com.secure.codereviewer.ui.screens.favorites.FavoritesScreen
 import com.secure.codereviewer.ui.screens.history.HistoryScreen
 import com.secure.codereviewer.ui.screens.multifile.MultiFileScreen
+import com.secure.codereviewer.ui.screens.quiz.CreateQuizScreen
+import com.secure.codereviewer.ui.screens.quiz.QuizListScreen
+import com.secure.codereviewer.ui.screens.quiz.QuizReportScreen
+import com.secure.codereviewer.ui.screens.quiz.QuizSubmitScreen
 import com.secure.codereviewer.ui.screens.topusers.TopUsersScreen
 import com.secure.codereviewer.ui.screens.history.HistoryUiItem
 import com.secure.codereviewer.ui.screens.privacy.PrivacyPolicyScreen
@@ -49,6 +53,10 @@ enum class Screen {
     Favorites,
     Shared,
     SentShares,
+    Quizzes,
+    CreateQuiz,
+    QuizSubmit,
+    QuizReport,
     MultiFile,
     TopUsers,
     Documentation,
@@ -70,6 +78,7 @@ fun CodeReviewerApp() {
     // Non-null while editing a share to send updated code back in place.
     var pendingReturnShare by remember { mutableStateOf<ShareItem?>(null) }
     var pendingReturnOrigin by remember { mutableStateOf(Screen.Shared) }
+    var activeQuizId by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(currentScreen) {
         if (currentScreen == Screen.Splash) {
@@ -122,7 +131,9 @@ fun CodeReviewerApp() {
                     onOpenEditor = { currentScreen = Screen.Editor },
                     onOpenFavorites = { currentScreen = Screen.Favorites },
                     onOpenShared = { currentScreen = Screen.Shared },
-                    onOpenSentShares = { currentScreen = Screen.SentShares }
+                    onOpenSentShares = { currentScreen = Screen.SentShares },
+                    onOpenQuizzes = { currentScreen = Screen.Quizzes },
+                    onOpenTopUsers = { currentScreen = Screen.TopUsers }
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->
@@ -234,6 +245,30 @@ fun CodeReviewerApp() {
                 )
                 Screen.TopUsers -> TopUsersScreen(
                     onBack = { currentScreen = Screen.Dashboard }
+                )
+                Screen.Quizzes -> QuizListScreen(
+                    onBack = { currentScreen = Screen.Dashboard },
+                    onCreateQuiz = { currentScreen = Screen.CreateQuiz },
+                    onOpenAssignedQuiz = { quizId ->
+                        activeQuizId = quizId
+                        currentScreen = Screen.QuizSubmit
+                    },
+                    onOpenQuizReport = { quizId ->
+                        activeQuizId = quizId
+                        currentScreen = Screen.QuizReport
+                    }
+                )
+                Screen.CreateQuiz -> CreateQuizScreen(
+                    onBack = { currentScreen = Screen.Quizzes },
+                    onCreated = { currentScreen = Screen.Quizzes }
+                )
+                Screen.QuizSubmit -> QuizSubmitScreen(
+                    quizId = activeQuizId,
+                    onBack = { currentScreen = Screen.Quizzes }
+                )
+                Screen.QuizReport -> QuizReportScreen(
+                    quizId = activeQuizId,
+                    onBack = { currentScreen = Screen.Quizzes }
                 )
                 Screen.Documentation -> {
                     val doc = pendingDoc

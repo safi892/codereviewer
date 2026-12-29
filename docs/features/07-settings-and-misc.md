@@ -10,7 +10,7 @@ text screen.
 |-------|------|------|
 | Settings | `ui/screens/settings/SettingsScreen.kt` | profile header, General, Editor Configuration, **Code Sharing**, About, Logout |
 | Sharing lists (in Settings) | `ui/screens/settings/SharingPeopleLists.kt` | `SharingPeopleGroup`, `SharingPersonRow` — see [06-sharing.md](06-sharing.md) |
-| Top users | `ui/screens/topusers/TopUsersScreen.kt` | ranked user list with sort parameter |
+| Top users | `ui/screens/topusers/TopUsersScreen.kt` | ranked user list with sort parameter. Has a `Screen.TopUsers` route in `MainApp.kt` but **no live entry point** in the UI today |
 | Privacy | `ui/screens/privacy/PrivacyPolicyScreen.kt` | static policy text, opened from Settings (`onOpenPrivacyPolicy`) |
 
 Shared building blocks inside SettingsScreen: `SettingsSection` (surface + title),
@@ -50,7 +50,7 @@ Shared building blocks inside SettingsScreen: `SettingsSection` (surface + title
 | One Settings section (General/Editor/About) | delete or `if (false)`-wrap its `SettingsSection { … }` call | restore |
 | Notifications toggle | remove that `SettingsToggleItem` call (state is local, nothing else depends on it) | restore |
 | Settings bottom-nav tab | remove the Settings triple in `AppBottomNavigation.kt` | add back |
-| TopUsers screen | remove `Screen.TopUsers` branch + its entry callback (Dashboard) | git revert |
+| TopUsers screen | remove `Screen.TopUsers` branch in `MainApp.kt` | git revert |
 | Privacy link | remove the Privacy Policy `SettingsItem` (screen stays routed but unreachable) | restore item |
 
 ## Show on another screen

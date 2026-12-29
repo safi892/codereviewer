@@ -140,7 +140,7 @@ File: `EditorScreen.kt`
 | "Unsaved" chip wrapped one letter per line | Filename + chip sat in a `Row` in the title slot, squeezed by 4 action icons | Status moved under the filename as a one-line subtitle (dot + text, `softWrap = false`); filename ellipsizes |
 | Optimizer `Switch` pushed off the right edge | Label `Row` had no weight, so long text took all the width | Label gets `Modifier.weight(1f)` and wraps; Switch always keeps its size; clearer unchecked colors |
 | "Optimize" wrapped to two lines | Default button padding (24dp per side) + icon + `weight(1f)` left almost no room | `contentPadding = 12.dp`, equal weights for both buttons, `maxLines = 1` + ellipsis |
-| Top-bar icons had no explanation | Icons only | New `LabeledTopBarAction`: icon + small caption (New / Open / Save / Save As), 48dp touch target |
+| Top-bar icons had no explanation | Icons only | New `LabeledTopBarAction`: icon + small caption (New / Open / Save / Multi / Star / More), 48dp touch target |
 
 ---
 

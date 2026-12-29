@@ -86,7 +86,7 @@ The main happy path.
 | 16 | `coroutineScope { ... }`; `/analyze` (and `/optimize` if enabled) | `CodeRepository` |
 | 17 | Response stored: `lastExplanation`, `lastCommentedCode`, `needsReview` | `EditorViewModel` |
 | 18 | Callback fires with `(result, opt)` | same |
-| 19 | `onOpenDocumentation(...)` copies values into `pendingDoc*`, sets origin = Editor | `MainApp.kt` |
+| 19 | `onOpenDocumentation(payload)` sets `pendingDoc = payload`, origin = Editor | `MainApp.kt` |
 | 20 | `currentScreen = Screen.Documentation` | `MainApp.kt` |
 
 ### C3 — Read results
@@ -112,7 +112,7 @@ The main happy path.
 
 | # | Action | Code |
 |---|---|---|
-| 30 | Tap **Save As** | `saveFileLauncher.launch(currentFileName)` |
+| 30 | Tap **More → Save As** | `saveFileLauncher.launch(currentFileName)` |
 | 31 | System SAF dialog creates a document | `CreateDocument` contract |
 | 32 | Uri returned; screen flushes text | `syncFromEditor` |
 | 33 | `saveToUri(uri, resolver)` on IO, mode `"wt"` | `EditorViewModel` |
@@ -151,10 +151,10 @@ The main happy path.
 | 1 | Editor with recursive code | — |
 | 2 | Tap **Optimize** | `EditorScreen` |
 | 3 | Flush text, `optimizeCurrentCode` | `EditorViewModel` |
-| 4 | `POST /optimize` (mode `loop`) | `CodeRepository.optimizeCode` |
-| 5 | Response stored; `lastExplanation = opt.explanation`, `lastCommentedCode = opt.code` | `EditorViewModel` |
-| 6 | Callback → `onOpenDocumentation(explanation, opt.code, opt.code, verified, speedup, note, file)` | `EditorScreen` |
-| 7 | Documentation shows optimized code by default; toggle hidden because commented == optimized | `DocumentationScreen` |
+| 4 | `POST /optimize` (mode `auto`) and `/defects` run concurrently | `CodeRepository` |
+| 5 | Response stored; `optimizationResult` / `defects` set; `lastExplanation = opt.explanation`, `lastCommentedCode = opt.code` | `EditorViewModel` |
+| 6 | Callback → `onOpenDocumentation(DocumentationPayload.fromOptimization(opt, fileName, defects))` | `EditorScreen` |
+| 7 | Documentation shows optimized code by default; toggle hidden because `commentedCode == optimizedCode` in this payload | `DocumentationScreen` |
 | 8 | If `changed == false`, the server’s note explains “already iterative” | `OptimizeResponse.note` |
 
 ---
@@ -164,7 +164,7 @@ The main happy path.
 | # | Action | Code |
 |---|---|---|
 | 1 | Bottom bar → **History** | `Screen.History` |
-| 2 | `HistoryScreen` composes, `LaunchedEffect(Unit)` calls `loadInitial()` | `HistoryScreen`, `HistoryViewModel` |
+| 2 | `HistoryScreen` composes, `LaunchedEffect(historyRevision)` calls `loadInitial()` | `HistoryScreen`, `HistoryViewModel` |
 | 3 | `getLocalHistory()` reads `cacheDir/history_cache.json` on IO | `HistoryStorage` |
 | 4 | Cached rows render immediately | `HistoryViewModel` |
 | 5 | `GET /analyze/history?limit=20&offset=0` | `CodeRepository.getHistory` |
@@ -174,14 +174,26 @@ The main happy path.
 | 9 | Next page appended, duplicates removed by id | `HistoryViewModel` |
 | 10 | Type in search → `derivedStateOf` filters title + input code | `HistoryScreen` |
 | 11 | Tap a row | `onItemClick(item)` |
-| 12 | `MainApp` fills `pendingDoc*`, origin = History, opens Documentation | `MainApp.kt` |
+| 12 | `MainApp` sets `pendingDoc = DocumentationPayload.fromHistory(...)`, origin = History, opens Documentation | `MainApp.kt` |
 | 13 | Back arrow returns to History | `docOriginScreen` |
 
-**Offline:** if the network fails and rows are already shown, the user keeps seeing cached rows with no visible warning (known UX issue).
+**Offline:** if the network fails and no rows are shown yet, `HistoryViewModel` loads the cached page and sets `errorMessage = "Showing cached history (offline)"`, which renders as the empty-state error row. If rows are already shown, they stay on screen and `errorMessage` appears as a warning line above the list. When a new analysis is saved, `HistoryEvents.revision` bumps and the open History screen reloads.
 
 ---
 
-## Walkthrough G — Logout
+## Walkthrough G — Favourite, share, MultiFile and quiz flows (short)
+
+**Favourite:** Editor → star icon saves to local SQLite (`FavoritesDbHelper`). Dashboard → Favourites (`Screen.Favorites`) lists them; opening one sets `pendingEditorContent` and returns to Editor. Logout does **not** clear favourites.
+
+**Share:** Documentation top-bar share icon (also History row icon and Editor share action) opens `ShareCodeDialog`. It calls `ShareRepository.recipients(query)` (`GET /shares/recipients`) and on send `ShareRepository.share(...)` (`POST /shares`). Dashboard → Shared with me / Shared by me (`Screen.Shared` / `Screen.SentShares`) shows `SharedScreen(sent = ...)`; opening a share builds `DocumentationPayload.fromShare(...)` and sets `docOriginScreen` to the list. The pencil action sets `pendingReturnShare` + `pendingReturnOrigin`, opens Editor, and the send-back path calls `POST /shares/{id}/return`.
+
+**MultiFile:** Editor → multi-file action (`Screen.MultiFile`) → `MultiFileScreen` collects files and calls `RetrofitClient.api.deduplicate(...)` (`POST /deduplicate`) directly. Back returns to Dashboard, not Editor.
+
+**Quiz:** Dashboard → Coding Quizzes (`Screen.Quizzes`) → `QuizListScreen` loads `assigned()` and `created()` via `QuizRepository`. Create opens `Screen.CreateQuiz` (student picker uses `ShareRepository.recipients("")`), open assigned opens `Screen.QuizSubmit` with `activeQuizId`, open report opens `Screen.QuizReport` with `activeQuizId`.
+
+---
+
+## Walkthrough H — Logout
 
 | # | Action | Code |
 |---|---|---|
@@ -197,7 +209,7 @@ The main happy path.
 
 ---
 
-## Walkthrough H — Device rotation (what actually happens)
+## Walkthrough I — Device rotation (what actually happens)
 
 | # | What happens | Why |
 |---|---|---|

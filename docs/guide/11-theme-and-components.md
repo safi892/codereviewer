@@ -130,7 +130,8 @@ All fonts use `FontFamily.Default` (Roboto on Android). Code blocks explicitly r
 | `ActionCard` | `(title, icon, onClick, modifier, gradientColors)` | Big gradient action tile, 150dp |
 | `FeatureBadge` | `(icon, label)` | Small pill used on Welcome |
 | `UploadCard` | `(onBrowse)` | File picker card on Code Input |
-| `AnalysisHistoryItem` | `(name, date, status, statusColor, onClick)` | History row |
+| `DashboardLinkCard` | `(title, subtitle, icon, iconTint, iconBackground, onClick)` | Dashboard Library row |
+| `AnalysisHistoryItem` | `(name, date, status, statusColor, onClick, onShare = null)` | History row |
 | `WelcomeCard` | `()` | Gradient greeting card on Dashboard |
 | `RecentActivityCard` | `(onClick)` | “Recent Session” card; opens the Editor |
 | `AppBottomNavigation` | `(currentScreen, onScreenChange)` | Bottom bar (own file) |
@@ -144,10 +145,10 @@ Private helpers that are worth copying rather than duplicating:
 | `ResultsInspectionSheet` | `EditorScreen.kt` | Tabbed results sheet |
 | `ModernCopyButton` | `EditorScreen.kt` | Outlined copy button + toast |
 | `HistoryCopyPill` | `HistoryScreen.kt` | Same idea, smaller |
-| `DocCopyButton` | `DocumentationScreen.kt` | Same idea |
+| `DocCopyButton` | `documentation/DocumentationCommon.kt` | Same idea |
 | `PolicySection` | `PrivacyPolicyScreen.kt` | Title + body block |
 | `SettingsSection` / `SettingsItem` / `SettingsToggleItem` | `SettingsScreen.kt` | Grouped settings rows |
-| `MetricColumn` | `SharedComponents.kt` | Small label/value column |
+| `MetricColumn` (private) | `SharedComponents.kt` | Small label/value column |
 
 **Observation:** copy-to-clipboard is implemented **four times** with slight variations. A single `CopyButton(text, label)` component would remove duplication.
 

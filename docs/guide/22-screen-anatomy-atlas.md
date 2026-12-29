@@ -22,6 +22,9 @@ There is no Navigation-Compose graph. `CodeReviewerApp()` is a hand-written stat
 enum class Screen {
     Splash, Welcome, Login, Signup,
     Dashboard, History, CodeInput, Editor,
+    Favorites, Shared, SentShares,
+    Quizzes, CreateQuiz, QuizSubmit, QuizReport,
+    MultiFile, TopUsers,
     Documentation, Settings, PrivacyPolicy
 }
 
@@ -41,7 +44,10 @@ A `when (currentScreen)` decides which composable is on screen. Because it is a 
 | `pendingEditorFileName` | `String?` | File name for that hand-off |
 | `pendingEditorContentKey` | `Int` | Forces the editor to re-open the same text twice |
 | `pendingDoc` | `DocumentationPayload?` | A whole result, transferred as one immutable value |
-| `docOriginScreen` | `Screen` | Where Back from Documentation should return |
+| `docOriginScreen` | `Screen` | Where Back from Documentation should return (Editor, History, Shared or SentShares) |
+| `pendingReturnShare` | `ShareItem?` | Non-null while editing a share to send updated code back |
+| `pendingReturnOrigin` | `Screen` | Screen to return to after the share is sent back |
+| `activeQuizId` | `Int` | Quiz id passed into `QuizSubmit` and `QuizReport` |
 
 ### Route table
 
@@ -51,11 +57,19 @@ A `when (currentScreen)` decides which composable is on screen. Because it is a 
 | `Welcome` | `WelcomeScreen` | no | splash, logout | Login |
 | `Login` | `LoginScreen` | no | Welcome, Signup | Dashboard, Signup |
 | `Signup` | `SignupScreen` | no | Login | Dashboard, Login |
-| `Dashboard` | `DashboardScreen` | yes | splash, login, back | CodeInput, Editor |
+| `Dashboard` | `DashboardScreen` | yes | splash, login, back | CodeInput, Editor, Favorites, Shared, SentShares, Quizzes |
 | `History` | `HistoryScreen` | yes | bottom bar | Documentation |
 | `CodeInput` | `CodeInputScreen` | no | Dashboard | Editor, Dashboard |
-| `Editor` | `EditorScreen` | yes | bottom bar, CodeInput, Documentation | Dashboard, Documentation |
-| `Documentation` | `DocumentationScreen` | no | Editor, History | Editor or History |
+| `Editor` | `EditorScreen` | yes | bottom bar, CodeInput, Favorites, Shared, SentShares, Documentation | Dashboard, Documentation, MultiFile |
+| `Favorites` | `FavoritesScreen` | no | Dashboard | Editor, Dashboard |
+| `Shared`, `SentShares` | `SharedScreen(sent = …)` | no | Dashboard | Documentation, Editor, Dashboard |
+| `MultiFile` | `MultiFileScreen` | no | Editor | Dashboard |
+| `TopUsers` | `TopUsersScreen` | no | **no live entry point** | Dashboard |
+| `Quizzes` | `QuizListScreen` | no | Dashboard card | CreateQuiz, QuizSubmit, QuizReport, Dashboard |
+| `CreateQuiz` | `CreateQuizScreen` | no | Quizzes | Quizzes |
+| `QuizSubmit` | `QuizSubmitScreen` | no | Quizzes (assigned) | Quizzes |
+| `QuizReport` | `QuizReportScreen` | no | Quizzes (created) | Quizzes |
+| `Documentation` | `DocumentationScreen` | no | Editor, History, Shared, SentShares | `docOriginScreen` |
 | `Settings` | `SettingsScreen` | yes | bottom bar | Welcome, PrivacyPolicy |
 | `PrivacyPolicy` | `PrivacyPolicyScreen` | no | Settings | Settings |
 
@@ -155,7 +169,7 @@ Why the `Dispatchers.IO` hop: the first `SharedPreferences` read may block while
 └──────────────────────────────┘
 ```
 
-State: **none**. Every callback is supplied by `MainApp`. Both `onStart` and `onLoginClick` currently go to Login.
+State: **none**. Every callback is supplied by `MainApp`. Both `onStart` and `onLoginClick` currently go to Login, but only the **Get Started** button calls `onStart`; no UI element calls `onLoginClick`.
 
 Gotchas:
 
@@ -346,12 +360,12 @@ Both actions route through `MainApp`, which sets `pendingEditorContent*` and sho
 ## 8. Editor
 
 **File:** `ui/screens/editor/EditorScreen.kt` + `EditorViewModel.kt`
-**Contract:** `EditorScreen(onBack, onFileSaved, initialContent, initialFileName, initialContentKey, onInitialContentConsumed, onOpenDocumentation)`
+**Contract:** `EditorScreen(onBack, onFileSaved, onOpenMultiFile, initialContent, initialFileName, initialContentKey, onInitialContentConsumed, onOpenDocumentation, returnShareId, returnRecipientName, onReturnSent, onClearReturnShare)`
 
 This is the largest screen. Break it into five zones.
 
 ```
-TopAppBar: [back] filename + Saved/Unsaved     [New][Open][Save][Save As]
+TopAppBar: [back] filename + Saved/Unsaved     [New][Open][Save][Multi][Star][More]
 ┌──────────────────────────────────────────────────────────────┐
 │ SyntaxValidationBar: spinner / valid / error + [Apply fix]   │
 ├──────────────────────────────────────────────────────────────┤
@@ -369,9 +383,9 @@ Modal sheet: Explanation | Commented Code | Optimized Code
 | Group | Fields |
 |---|---|
 | Content | `currentContent`, `currentFileName`, `currentUri`, `externalContentVersion` |
-| Optimization | `isOptimizationEnabled`, `isOptimizing`, `optimizationResult` |
+| Optimization | `isOptimizationEnabled`, `isOptimizing`, `optimizationResult`, `defects` |
 | Validation | `isValidating`, `isSyntaxValid`, `validationMessage`, `validationErrorLine`, `currentSuggestedFix` |
-| Analysis | `isAnalyzing`, `analysisError`, `lastExplanation`, `lastCommentedCode`, `lastAnalysisResponse`, `needsReview` |
+| Analysis | `isAnalyzing`, `analysisError`, `selectedOutputLanguage`, `lastExplanation`, `lastCommentedCode`, `lastAnalysisResponse`, `needsReview` |
 | Results sheet | `selectedResultTab`, `showResultsSheet` |
 
 ### 8.2 Two-way text sync without per-keystroke recomposition
@@ -436,7 +450,12 @@ init {
 ### 8.4 Analyze and optimize in parallel
 
 ```kotlin
-val (result, opt) = coroutineScope {
+val (result, opt, found) = coroutineScope {
+    val checked = async {
+        try { repository.getDefects(code) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null }
+    }
     val optimization = if (runOptimization) {
         isOptimizing = true
         async {
@@ -447,21 +466,21 @@ val (result, opt) = coroutineScope {
         }
     } else null
 
-    val analysis = repository.analyzeCode(code = code, outputLanguage = "english")
-    analysis to optimization?.await()
+    val analysis = repository.analyzeCode(code = code, outputLanguage = selectedOutputLanguage)
+    Triple(analysis, optimization?.await(), checked.await())
 }
 ```
 
-- Both requests are independent, so they run concurrently.
-- Structured concurrency means a failed analysis cancels the optimization.
-- An optimization failure is **non-fatal**: the analysis result is still shown.
+- Analysis, optional optimization, and defect checks are independent, so they run concurrently.
+- Structured concurrency means a failed analysis cancels the other requests.
+- Optimization and defect failures are **non-fatal**: the analysis result is still shown.
 
 ### 8.5 File operations
 
 | Launcher | Contract | Notes |
 |---|---|---|
 | Open | `ActivityResultContracts.OpenDocument()` | MIME filters: `text/plain`, `text/x-c++src` |
-| Save As | `ActivityResultContracts.CreateDocument("text/x-c++src")` | Suggests the current file name |
+| Save As | `ActivityResultContracts.CreateDocument("text/x-c++src")` | In the **More** menu; suggests the current file name |
 | Save | none | Requires `currentUri`; disabled otherwise |
 
 All disk I/O happens in `EditorViewModel` on `Dispatchers.IO`. The ViewModel takes a `ContentResolver`, not an `Activity`, so it never holds a UI reference.
@@ -504,7 +523,7 @@ The screen was split from a 1,267-line file into focused files. Each file maps t
 | `CodeTab.kt` | Code only, with optional tappable calls |
 | `FunctionsTab.kt` | List of functions + vertical reader |
 | `FunctionDetailView.kt` | One function’s full documentation |
-| `FunctionDetailSheet.kt` | Legacy bottom-sheet popup |
+| `FunctionDetailSheet.kt` | Call popup bottom sheet (used when calls are enabled) |
 | `DocumentationCommon.kt` | Copy button, diff row, hint |
 | `DocumentationPayload.kt` | Immutable input value |
 | `CallableCode.kt` | Call detection and clickable code |
@@ -514,12 +533,12 @@ The screen was split from a 1,267-line file into focused files. Each file maps t
 At the top of `DocumentationScreen.kt`:
 
 ```kotlin
-private const val SHOW_FUNCTIONS_TAB = true
-private const val SHOW_CALLABLE_CALLS = false
+private const val SHOW_FUNCTIONS_TAB = false
+private const val SHOW_CALLABLE_CALLS = true
 ```
 
-- `SHOW_FUNCTIONS_TAB` adds/removes the fourth tab. “Functions” is last on purpose, so hiding it does not renumber the other tabs.
-- `SHOW_CALLABLE_CALLS` controls underlining and the popup in Overview/Code. Off means plain monospace text and no tap handling.
+- `SHOW_FUNCTIONS_TAB` adds/removes the fourth tab. It is currently **false**, so three tabs show: Overview, Explanation, Code. “Functions” is last on purpose, so hiding it does not renumber the other tabs.
+- `SHOW_CALLABLE_CALLS` controls underlining and the popup in Overview/Code. It is currently **true**; when on, function names are tappable in both the commented and optimized views.
 
 Both were verified to compile in either state. They are compile-time constants, not user settings.
 
@@ -547,12 +566,12 @@ val activeCode = remember(isViewingCommented, optimizedCode, commentedCode) {
 
 Default is optimized code when it exists. The “Original Commented” chip flips `isViewingCommented`.
 
-Callable calls are enabled only when the displayed string **is** the commented code:
+Callable calls are enabled when the displayed string is one of the annotated views — the original commented code or the optimized rewrite:
 
 ```kotlin
 val isShowingCommentedCode = SHOW_CALLABLE_CALLS &&
-    commentedCode.isNotBlank() &&
-    activeCode == commentedCode
+    activeCode.isNotBlank() &&
+    (activeCode == commentedCode || activeCode == optimizedCode)
 ```
 
 Comparing strings is more reliable than repeating the toggle logic, especially when optimization returns identical text and the chips are hidden.
@@ -784,12 +803,34 @@ Content covers: overview, processed data, how analysis works, local storage, aut
 
 ---
 
+## 12A. Favourites, Shares, MultiFile, TopUsers, Quizzes
+
+These screens follow the same pattern: local `remember` state + `LaunchedEffect`/`rememberCoroutineScope` + repository, with no shared ViewModel.
+
+| Screen | Files | Contract / data |
+|---|---|---|
+| Favourites | `ui/screens/favorites/FavoritesScreen.kt`, `data/local/FavoritesDbHelper.kt` | `FavoritesScreen(onBack, onOpenInEditor)` — local SQLite favourites |
+| Shared with me / Shared by me | `ui/screens/share/SharedScreen.kt`, `ShareComponents.kt`, `data/repository/ShareRepository.kt` | `SharedScreen(onBack, onOpen, sent = false, onEditAndSendBack)` — `ShareRepository.inbox()` / `.sent()` / `.stats()` |
+| Send dialog | `ui/screens/share/ShareCodeDialog.kt` | Opened from the Documentation top bar; uses `ShareRepository.recipients()` and `.share()` |
+| Multi-file dedupe | `ui/screens/multifile/MultiFileScreen.kt` | `MultiFileScreen(onBack)` — calls `RetrofitClient.api.deduplicate(...)` directly |
+| Top users | `ui/screens/topusers/TopUsersScreen.kt` | `TopUsersScreen(onBack)` — calls `RetrofitClient.api.getTopUsers(sortBy, limit = 20)` directly; routed but **no live entry point** |
+| Coding quizzes | `ui/screens/quiz/QuizListScreen.kt`, `CreateQuizScreen.kt`, `QuizSubmitScreen.kt`, `QuizReportScreen.kt`, `data/repository/QuizRepository.kt` | `QuizListScreen(onBack, onCreateQuiz, onOpenAssignedQuiz, onOpenQuizReport)`, `QuizSubmitScreen(quizId, onBack)`, `QuizReportScreen(quizId, onBack)` |
+
+Documentation also has a **Share** icon in its top bar that opens `ShareCodeDialog` with the active code. The edit icons/buttons call `onOpenInEditor`.
+
+See also: [features/05](../features/05-history-favourites.md), [features/06](../features/06-sharing.md), [features/08](../features/08-quizzes.md).
+
+---
+
 ## 13. State ownership matrix
 
 | State | Owner | Survives rotation? | Survives process death? |
 |---|---|---|---|
 | `currentScreen` | `CodeReviewerApp` (`remember`) | no | no |
-| `pendingDoc` | `CodeReviewerApp` (`remember`) | no | no |
+| `pendingDoc`, `docOriginScreen` | `CodeReviewerApp` (`remember`) | no | no |
+| `pendingReturnShare`, `pendingReturnOrigin`, `activeQuizId` | `CodeReviewerApp` (`remember`) | no | no |
+| Favourites | `FavouritesDbHelper` (SQLite) | yes | yes |
+| Share lists, quiz lists, quiz detail | screen `remember` (refetched on entry) | no | no |
 | Auth token/user | `AuthStorage` (SharedPreferences) | yes | yes |
 | History cache | `HistoryStorage` (cache file) | yes | yes (until cache eviction) |
 | Editor text | `EditorViewModel` | yes | no |
@@ -823,6 +864,13 @@ Content covers: overview, processed data, how analysis works, local storage, aut
 | History row | `ui/components/SharedComponents.kt` → `AnalysisHistoryItem` |
 | History pagination/cache | `history/HistoryViewModel.kt` + `data/local/HistoryStorage.kt` |
 | Settings rows | `settings/SettingsScreen.kt` |
+| Sharing people lists | `settings/SharingPeopleLists.kt` |
+| Shared with me / by me | `share/SharedScreen.kt` |
+| Send-code dialog | `share/ShareCodeDialog.kt` |
+| Favourites | `favorites/FavoritesScreen.kt` |
+| Multi-file dedupe | `multifile/MultiFileScreen.kt` |
+| Top users | `topusers/TopUsersScreen.kt` |
+| Quizzes | `quiz/` + `data/repository/QuizRepository.kt` |
 | Privacy copy | `privacy/PrivacyPolicyScreen.kt` |
 
 ---

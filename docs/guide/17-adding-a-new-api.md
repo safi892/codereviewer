@@ -92,7 +92,7 @@ suspend fun getStandards(): Response<StandardsResponse>
 |---|---|---|
 | `@GET("path")` | GET request | `getStandards()` |
 | `@POST("path")` | POST request | `analyzeCode(@Body ...)` |
-| `@PUT`, `@DELETE`, `@PATCH` | Other verbs | `@DELETE("analyze/history/{id}")` |
+| `@PUT`, `@DELETE`, `@PATCH` | Other verbs | `@DELETE("shares/{id}")` |
 | `@Path("id")` | Replace a path segment | `suspend fun delete(@Path("id") id: Int)` |
 | `@Query("limit")` | Append `?limit=20` | `getHistory(@Query("limit") limit: Int)` |
 | `@Body` | JSON body (Gson serialises it) | `analyzeCode(@Body request: AnalyzeRequest)` |
@@ -141,7 +141,7 @@ class MetaRepository {
 
 ### Shared error-message helper
 
-`AuthRepository` already parses error bodies, but `CodeRepository` does not. Extract the logic once in `data/api/ApiErrors.kt`:
+`AuthRepository`, `ShareRepository`, and `QuizRepository` each parse error bodies with their own private `errorMessage` helper; `CodeRepository` only uses HTTP reason phrases. Extract the logic once in `data/api/ApiErrors.kt`:
 
 ```kotlin
 package com.secure.codereviewer.data.api

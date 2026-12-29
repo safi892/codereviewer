@@ -27,9 +27,12 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | File | Responsibility | Key symbols / endpoints |
 |---|---|---|
 | `RetrofitClient.kt` | Builds the single OkHttp + Retrofit client | `api`, `authInterceptor`, `logging`, timeouts |
-| `CodeApiService.kt` | Interface of all HTTP calls | `register`, `login`, `getCurrentUser`, `logout`, `analyzeCode`, `validateCode`, `optimizeCode`, `getHistory` |
-| `AnalyzeModels.kt` | Code-analysis DTOs | `AnalyzeRequest/Response`, `CodeValidationRequest/Response`, `SuggestedFix`, `CodeFixEdit`, `OptimizeRequest/Response`, `HistoryEntry`, `HistoryListResponse` |
+| `CodeApiService.kt` | Interface of all 26 HTTP calls | `register`, `login`, `getCurrentUser`, `logout`, `analyzeCode`, `validateCode`, `optimizeCode`, `getDefects`, `getHistory`, `deduplicate`, `getTopUsers`, 9 share methods, 6 quiz methods |
+| `AnalyzeModels.kt` | Code-analysis DTOs | `AnalyzeRequest/Response`, `CodeValidationRequest/Response`, `SuggestedFix`, `CodeFixEdit`, `OptimizeRequest/Response`, `DefectsRequest/Response`, `DeduplicateRequest/Response`, `TopUsersResponse`, `HistoryEntry`, `HistoryListResponse` |
 | `AuthModels.kt` | Auth DTOs + normalisation helpers | `RegisterRequest`, `LoginRequest`, `AuthResponse.authData()`, `AuthUser`, `CurrentUserResponse`, `ApiErrorResponse` |
+| `ShareModels.kt` | Sharing DTOs | `CreateShareRequest`, `ReturnShareRequest`, `ShareItem`, `ShareListResponse`, `ShareStats`, `SharePersonCount`, `ShareUpdateHistoryResponse` |
+| `QuizModels.kt` | Quiz DTOs | `CreateQuizRequest`, `SubmitQuizRequest`, `QuizSummary`, `QuizDetailResponse`, `QuizSubmissionResult`, `QuizReportResponse` |
+| `FunctionFallback.kt` | Rebuilds functions from Doxygen comments | `deriveFunctionsFromCommentedCode` |
 
 ---
 
@@ -38,7 +41,9 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | File | Responsibility | Key functions |
 |---|---|---|
 | `AuthRepository.kt` | Register/login/logout/current user; saves token; error-body parsing | `register`, `login`, `getCurrentUser`, `logout`, `isLoggedIn`, `getCurrentUserInfo`, `errorMessage` |
-| `CodeRepository.kt` | Analyze/validate/optimize/history; timeout messages; cache write on page 1 | `analyzeCode`, `validateCode`, `optimizeCode`, `getHistory`, `getLocalHistory` |
+| `CodeRepository.kt` | Analyze/validate/optimize/defects/history; timeout messages; cache write on page 1 | `analyzeCode`, `validateCode`, `optimizeCode`, `getDefects`, `getHistory`, `getLocalHistory` |
+| `ShareRepository.kt` | Sharing calls | `share`, `returnShare`, `recipients`, `inbox`, `sent`, `stats`, `markRead`, `history`, `delete` |
+| `QuizRepository.kt` | Quiz calls | `createQuiz`, `created`, `assigned`, `detail`, `submit`, `report` |
 
 ---
 
@@ -46,8 +51,10 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 
 | File | Responsibility | Key functions |
 |---|---|---|
+| `HistoryEvents.kt` | Shared history-change event (in `data/`) | — |
 | `AuthStorage.kt` | `auth_prefs` read/write | `init`, `saveAuthData`, `getToken`, `getUserId/Name/Email`, `isLoggedIn`, `logout`, `getAuthHeader` |
 | `HistoryStorage.kt` | JSON cache in `cacheDir`; atomic write; legacy migration | `init`, `saveHistoryCache`, `getHistoryCache`, `clearHistoryCache`, `removeLegacyCache` |
+| `FavoritesDbHelper.kt` | Local SQLite favourites | — |
 
 ---
 
@@ -55,8 +62,19 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 
 | File | Responsibility | Key symbols |
 |---|---|---|
-| `MainApp.kt` | Router: `Screen` enum, shared navigation state, splash | `Screen`, `CodeReviewerApp`, `SplashScreen`, `speedupCalc`, `buildHistoryContent` (dead) |
+| `MainApp.kt` | Router: `Screen` enum (20 routes), shared navigation state, splash, quiz routing | `Screen`, `CodeReviewerApp`, `SplashScreen`, `speedupCalc`, `buildHistoryContent` (dead) |
 | `RecentSavedFile.kt` | Unused data class | `RecentSavedFile` |
+| `quiz/QuizListScreen.kt` | Quiz list (Assigned / Created tabs + create button) | `QuizListScreen` |
+| `quiz/CreateQuizScreen.kt` | Quiz creation form (rules, students, allow-resubmit) | `CreateQuizScreen` |
+| `quiz/QuizSubmitScreen.kt` | Student submission form + results | `QuizSubmitScreen` |
+| `quiz/QuizReportScreen.kt` | Teacher report (counts + per-student rows) | `QuizReportScreen` |
+| `favorites/FavoritesScreen.kt` | Local favourites list | `FavoritesScreen` |
+| `share/SharedScreen.kt` | Shared with me / Shared by me lists | `SharedScreen` |
+| `share/ShareCodeDialog.kt` | Send-code dialog | `ShareCodeDialog` |
+| `share/ShareComponents.kt` | Share cards, people lists, history dialog | `ShareCard`, `SharingPeopleGroup`, … |
+| `multifile/MultiFileScreen.kt` | Multi-file duplicate detection | `MultiFileScreen` |
+| `topusers/TopUsersScreen.kt` | Leaderboard (routed, no live entry point) | `TopUsersScreen` |
+| `settings/SharingPeopleLists.kt` | Settings Code Sharing people lists | `SharingPeopleGroup`, `SharingPersonRow` |
 | `welcome/WelcomeScreen.kt` | Marketing/landing screen | `WelcomeScreen` |
 | `welcome/LoginScreen.kt` | Email/password login | `LoginScreen`, `loginUser` |
 | `welcome/SignupScreen.kt` | Registration + validation | `SignupScreen`, `validateSignup`, `signupUser` |
@@ -64,7 +82,12 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | `codeinput/CodeInputScreen.kt` | Paste/browse code, then go to Editor | `CodeInputScreen`, SAF launcher |
 | `editor/EditorScreen.kt` | Editor UI, validation bar, action bar, results sheet | `EditorScreen`, `LabeledTopBarAction`, `SyntaxValidationBar`, `ResultsInspectionSheet`, `ModernCopyButton` |
 | `editor/EditorViewModel.kt` | Editor state, validation pipeline, file I/O, analyze/optimize | `EditorViewModel`, `onEditorTextChanged`, `validate`, `analyzeCurrentCode`, `optimizeCurrentCode`, `loadFile`, `saveToUri` |
-| `documentation/DocumentationScreen.kt` | Result reader with 3 tabs | `DocumentationScreen`, `OverviewTabView`, `ExplanationTabView`, `CodeOnlyTabView`, `DocCopyButton`, `UnitCallback` |
+| `documentation/DocumentationScreen.kt` | Result reader shell + tabs + flags + share action | `DocumentationScreen`, `UnitCallback`, `SHOW_FUNCTIONS_TAB`, `SHOW_CALLABLE_CALLS` |
+| `documentation/OverviewTab.kt`, `ExplanationTab.kt`, `CodeTab.kt` | Individual tabs | `OverviewTabView`, `ExplanationTabView`, `CodeTabView` |
+| `documentation/FunctionsTab.kt`, `FunctionDetailView.kt`, `FunctionDetailSheet.kt` | Function list/reader + call popup | `FunctionsTabView`, `FunctionDetailView`, `FunctionDetailSheet` |
+| `documentation/DocumentationPayload.kt` | Immutable result payload | `DocumentationPayload.fromHistory`, `.fromShare` |
+| `documentation/CallableCode.kt` | Tappable function-name detection | — |
+| `documentation/DocumentationCommon.kt`, `DocumentationTransition.kt` | Shared copy/diff widgets, enter transition | — |
 | `history/HistoryScreen.kt` | History list, search, infinite scroll | `HistoryScreen`, `HistoryInspectionSheet` (dead), `HistoryCopyPill`, `formatRelativeTime` |
 | `history/HistoryViewModel.kt` | Pagination, cache fallback, UI mapping | `HistoryUiItem`, `HistoryViewModel`, `loadInitial`, `refresh`, `loadMore`, `fetch` |
 | `settings/SettingsScreen.kt` | Profile, toggles, logout, privacy link | `SettingsScreen`, `SettingsProfileHeader`, `SettingsSection`, `SettingsItem`, `SettingsToggleItem` |
@@ -105,6 +128,10 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | File | Contents |
 |---|---|
 | `app/src/test/.../ExampleUnitTest.kt` | Template `2 + 2 == 4` |
+| `app/src/test/.../data/api/FunctionModelsTest.kt` | 3 function/model tests |
+| `app/src/test/.../data/api/FunctionFallbackTest.kt` | 8 fallback-parsing tests |
+| `app/src/test/.../data/api/OptimizeModelsTest.kt` | 2 optimization-model tests |
+| `app/src/test/.../ui/screens/documentation/CallableCodeTest.kt` | 13 callable-name tests |
 | `app/src/androidTest/.../ExampleInstrumentedTest.kt` | Template package-name check |
 
 ---

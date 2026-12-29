@@ -33,6 +33,9 @@ For this example, Standards is a **pushed detail** reached from Settings.
 enum class Screen {
     Splash, Welcome, Login, Signup,
     Dashboard, History, CodeInput, Editor,
+    Favorites, Shared, SentShares,
+    Quizzes, CreateQuiz, QuizSubmit, QuizReport,
+    MultiFile, TopUsers,
     Documentation, Settings, PrivacyPolicy,
     Standards                       // ← new
 }
@@ -246,6 +249,7 @@ LaunchedEffect(initialStandard) {
 | No data | Just add the branch |
 | Screen **produces** a result | `onResult: (T) -> Unit` callback + `pending*` in `MainApp` |
 | Screen **needs** an input | Add a parameter to the screen and store the input in `MainApp` |
+| Screen shows a whole analysis/share | Pass one immutable `DocumentationPayload` through `pendingDoc`, plus `docOriginScreen` for Back |
 
 ---
 
@@ -289,6 +293,15 @@ BackHandler(
         Screen.Signup         -> Screen.Login
         Screen.CodeInput      -> Screen.Dashboard
         Screen.Editor         -> Screen.Dashboard
+        Screen.Favorites      -> Screen.Dashboard
+        Screen.Shared,
+        Screen.SentShares     -> Screen.Dashboard
+        Screen.Quizzes        -> Screen.Dashboard
+        Screen.CreateQuiz     -> Screen.Quizzes
+        Screen.QuizSubmit     -> Screen.Quizzes
+        Screen.QuizReport     -> Screen.Quizzes
+        Screen.MultiFile      -> Screen.Dashboard
+        Screen.TopUsers       -> Screen.Dashboard
         Screen.Documentation  -> docOriginScreen
         Screen.PrivacyPolicy  -> Screen.Settings
         Screen.Standards      -> Screen.Settings
@@ -392,7 +405,7 @@ fun dropdown_shows_options() {
 
 ## 9. If you outgrow manual navigation
 
-The hand-written router works for ~10 screens. When you need deep links, typed arguments, per-screen ViewModel scoping or a real back stack, migrate to **Navigation-Compose**:
+The hand-written router currently handles 20 destinations. When you need deep links, typed arguments, per-screen ViewModel scoping or a real back stack, migrate to **Navigation-Compose**:
 
 ```kotlin
 // gradle/libs.versions.toml

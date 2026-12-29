@@ -8,13 +8,13 @@ This chapter is a **research report, not an implementation guide**. It studies o
 
 We use the 110-line student-records program from section 2 as the running example. No source files were changed while writing this chapter.
 
-> **Implementation status (updated after this research):** the backend work was later committed as `285a2b3` and runs on the local server. The Android side has since been implemented — see `DocumentationPayload.kt`, the **Functions** tab in `DocumentationScreen.kt`, and `FunctionModelsTest.kt`. The history-persistence gap described in section 6 is still open, so a cached history row falls back to the whole-file view.
+> **Implementation status (updated after this research):** the backend work was later committed as `285a2b3` and runs on the local server. The Android side is **partly implemented**: the payload is in `DocumentationPayload.kt`, the **Functions** tab exists in `FunctionsTab.kt`/`FunctionDetailView.kt` but is currently hidden (`SHOW_FUNCTIONS_TAB = false` in `DocumentationScreen.kt`), tappable function names are on (`SHOW_CALLABLE_CALLS = true`), and `FunctionModelsTest.kt` / `FunctionFallbackTest.kt` cover the parsing. For history rows, `FunctionFallback.kt` rebuilds the function list from the saved commented code, so those rows are not plain whole-file only; the backend still has no `functions` column (section 6). The optimize diff/badges/jump-to-line items in phases 2–3 are not built yet.
 
 ---
 
-## 1. Headline finding: the backend work already exists (locally)
+## 1. Headline finding: the backend work already existed (locally) at research time
 
-While researching, uncommitted changes were found in the **separate backend repository** at `/Volumes/Data/saffi/fyp_backend`, sitting on top of committed commit `d329b89`:
+While researching, uncommitted changes were found in the **separate backend repository** at `/Volumes/Data/saffi/fyp_backend`, sitting on top of committed commit `d329b89`. The status note above records that this work was later committed as `285a2b3`:
 
 | File | Change |
 |---|---|
@@ -24,9 +24,9 @@ While researching, uncommitted changes were found in the **separate backend repo
 | `tests/test_function_breakdown.py` (new) | 4 tests, **all passing** (41.76 s). One is `test_extract_analysis_functions_student_example` and asserts 9 functions — it was written against the example below. |
 | `docs/ANDROID.md` (+70), `docs/API.md` (+41) | proposed Kotlin DTOs and JSON examples |
 
-> **Gotcha:** this code is **not deployed**. The live server's `/openapi.json` still exposes only `input_code`, `commented_code`, `explanation`, `needs_review` and `review_reasons` on `AnalyzeResponse`. Nothing reaches the app until the backend changes are committed and deployed, *and* the Android DTOs are updated.
+> **Historical gotcha (research time):** the code was not deployed then, and the live server's `/openapi.json` exposed only the older `AnalyzeResponse` fields. The status note above records the later commit, and the Android DTOs now parse `functions[]`. See section 6 for the gap that still remains in history.
 
-So the answer to "do I need to implement this in the backend?" is: **it is already written — it needs committing, deploying, and a client.** But see section 6 for a serious gap the implementation does not solve.
+So the answer to "do I need to implement this in the backend?" is: **it was already written at research time — it needed committing, deploying, and a client.**
 
 ---
 
@@ -119,16 +119,18 @@ Even the Doxygen summaries are occasionally wrong (`printReport` → "Combines r
 
 ## 4. Gap analysis: the Android app today
 
-| Layer | Current state | What is missing |
-|---|---|---|
-| `data/api/AnalyzeModels.kt` | `AnalyzeResponse` has 4 fields. No `DocEntry`, `DiffRow`, `FunctionAnalysisItem` or `FunctionOptimizationItem` anywhere in the app. | 4 new DTOs; `functions` on both responses |
-| `data/api/AnalyzeModels.kt` | `HistoryEntry` has 6 fields | +4 optimization fields from the earlier backend work |
-| `ui/screens/MainApp.kt` | 7 flat `pendingDoc*` variables handed to `DocumentationScreen`; history branch hard-codes `optimizedCode = null` etc. | one `DocumentationPayload` object carrying functions |
-| `ui/screens/editor/EditorViewModel.kt` | callbacks pass flat strings; state lives in `lastExplanation`, `lastCommentedCode`, `optimizationResult` | forward the `functions` list |
-| `ui/screens/documentation/DocumentationScreen.kt` | 614 lines, 3 tabs (Overview / Explanation / Code), whole-file only | function chips + per-function pane + diff view |
-| `ui/screens/history/HistoryViewModel.kt`, `data/local/HistoryStorage.kt` | cache of 6-field entries | see section 6 |
+At research time the client had none of this. After the later partial implementation, the state is:
 
-Gson ignores unknown JSON fields, so deploying the backend first cannot break the current APK — it will simply receive `functions` lists that nothing reads yet. That is the same safe rollout order used for the history fields.
+| Layer | Current state | What is still missing |
+|---|---|---|
+| `data/api/AnalyzeModels.kt` | `AnalyzeResponse.functions` exists; `DocEntry`, `DiffRow`, `FunctionAnalysisItem`, `FunctionOptimizationItem` exist | — |
+| `data/api/AnalyzeModels.kt` | `HistoryEntry` has the four optimization fields | backend history still has no `functions` column (section 6) |
+| `ui/screens/MainApp.kt` | one immutable `DocumentationPayload` is passed through `pendingDoc`, with `docOriginScreen` | — |
+| `ui/screens/editor/EditorViewModel.kt` | keeps `lastAnalysisResponse` and `optimizationResult`; builds the payload via `DocumentationPayload.fromAnalysis` / `fromOptimization` | — |
+| `ui/screens/documentation/DocumentationScreen.kt` | split into tab files; visible tabs are Overview / Explanation / Code; Functions tab exists but is hidden (`SHOW_FUNCTIONS_TAB = false`); tappable calls are on; Overview shows “What changed & why” and “Checks found” | per-function badges, jump-to-line, rendered diff view, and a visible quality banner in the main tabs |
+| `ui/screens/history/HistoryViewModel.kt`, `data/local/HistoryStorage.kt` | cache includes the optimization fields; `FunctionFallback.kt` rebuilds functions from saved commented code | durable function persistence is backend-only; see section 6 |
+
+Gson ignores unknown JSON fields, so adding `functions[]` to the backend was backward compatible with older APKs.
 
 ---
 
@@ -147,7 +149,7 @@ Gson ignores unknown JSON fields, so deploying the backend first cannot break th
 
 - [ ] **Jump to the function in the editor.** `start_line` / `end_line` let Sora's `setSelection` / `jumpToLine` open `calculateGrade` at line 33. This connects the documentation view to the editor and is worth more than the read-only pane alone.
 - [ ] **Per-function optimization view.** Show `changed`, `verified`, `speedup`, `note` and the unified `diff[]` (green added, red removed, muted context). Today the app shows one global ⚡ speed-up for the whole file — misleading when only one of nine functions was rewritten.
-- [ ] **Quality banner.** Surface `needs_review` and `review_reasons` (the backend returns them; the Android DTO does not read them yet).
+- [ ] **Quality banner.** Surface `needs_review` and `review_reasons` in the main tabs. The DTO and `DocumentationPayload` read them now, and `FunctionsTab` shows a banner when the tab is enabled; the visible tabs do not show them yet.
 - [ ] **Fix the history gap** in section 6 — otherwise the feature only works in the minutes immediately after an analysis.
 - [ ] **Search / filter chips** once a file has more than ~10 functions.
 
@@ -232,11 +234,13 @@ For optimization, add a third segment — **Code / Changes / Diff** — where Ch
 | Phase | Scope | Depends on |
 |---|---|---|
 | **0** | Backend: commit and deploy the uncommitted function work; decide the history-persistence question | backend engineer |
-| **1** | Android DTOs + payload refactor in `MainApp`; chips; per-function pane; fallback | phase 0 |
+| **1** | Android DTOs + payload refactor in `MainApp`; chips; per-function pane; fallback — **partly built**: payload, Functions tab (currently hidden by flag), reader, fallback | phase 0 |
 | **2** | Optimize diff view; per-function badges; jump-to-line in Sora; quality banner | phase 1 |
 | **3** | History persistence (backend) + Android cache; search; accessibility; progress UI | phase 2 |
 
 Phase 1 alone delivers the feature described in the original request. Phase 2 is where it becomes genuinely useful. Phase 3 is where it becomes durable.
+
+**Current state:** Phase 1 is built but the Functions tab is switched off; Phase 2 and 3 are open. Overview already renders the optimization changes summary and defect checks, but the per-function diff view, per-function badges, jump-to-line, and quality banner in the main tabs are still open. The client-side history fallback (`FunctionFallback.kt`) covers the common case without a backend column.
 
 ---
 
@@ -245,7 +249,7 @@ Phase 1 alone delivers the feature described in the original request. Phase 2 is
 1. Will `functions` be persisted in history, or is it intentionally transient?
 2. Can `commented_map` and `docs_by_name` be keyed by `name + signature` to fix overloads?
 3. Can per-function `explanation` be generated explicitly instead of regex-matched from global prose? Right now it is the weakest field in the payload.
-4. Are `review_reasons` guaranteed in the deployed contract? The Android DTO does not read them yet.
+4. Are `review_reasons` guaranteed in the deployed contract? The Android DTO now parses them into `DocumentationPayload`; `FunctionsTab` renders them when the tab is enabled, and the visible tabs do not show them yet.
 5. Should the duplicated code strings be trimmed to reduce payload size on large files?
 
 ---

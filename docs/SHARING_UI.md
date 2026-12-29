@@ -16,9 +16,9 @@ button), so a share that arrives while a screen is open appears next visit.
 
 | Screen | What is shown | Composable / file | Data |
 |--------|---------------|-------------------|------|
-| Dashboard → Library | “Shared with me” and “Shared by me” cards | `DashboardLinkCard` (`ui/components/SharedComponents.kt:247`), called from `DashboardScreen.kt` | none (navigation only) |
-| Shared with me (`Screen.Shared`) | counts header + inbox list (sender, unread dot) | `SharedScreen(sent = false)` (counts header/cards in `ui/screens/share/ShareComponents.kt`) | `GET /shares/inbox`, `GET /shares/stats` |
-| Shared by me (`Screen.SentShares`) | counts header + sent list (recipient, Read/Unread) | same `SharedScreen(sent = true)` | `GET /shares/sent`, `GET /shares/stats` |
+| Dashboard → Library | “Shared with me” and “Shared by me” cards | `DashboardLinkCard` (`ui/components/SharedComponents.kt`), called from `DashboardScreen.kt` | none (navigation only) |
+| Shared with me (`Screen.Shared`) | counts header + inbox list (sender, unread dot, edit + history actions) | `SharedScreen(sent = false)` (counts header/cards in `ui/screens/share/ShareComponents.kt`) | `GET /shares/inbox`, `GET /shares/stats`, `GET /shares/{id}/history` |
+| Shared by me (`Screen.SentShares`) | counts header + sent list (recipient, Read/Unread, edit + history actions) | same `SharedScreen(sent = true)` | `GET /shares/sent`, `GET /shares/stats`, `GET /shares/{id}/history` |
 | Settings → Code Sharing | “Users who shared code with me” and “Users I shared code with”, name + count per user | `SharingPeopleGroup` / `SharingPersonRow` (in `ui/screens/settings/SharingPeopleLists.kt`) | `GET /shares/stats` (`received_from[]`, `sent_to[]`) |
 | Documentation (opened from a share) | the shared explanation + annotated code | `DocumentationScreen` via `DocumentationPayload.fromShare` | the tapped `ShareItem` |
 
@@ -29,8 +29,16 @@ list you opened. Card taps come from the Dashboard callbacks
 `onOpenShared` / `onOpenSentShares`.
 
 Sending entry points (where a share starts) are **not** part of this UI surface:
-History row icons, the Documentation top-bar icon, and Editor → More → “Share code”
-— see SHARING.md §6.5. Hiding the display surfaces below does not disable sending.
+History row icons, the Documentation top-bar icon, and Editor → More → "Share code".
+The dialog also carries an optional **Title** field — the caller's default title is used
+when it is left blank. See SHARING.md §6.5. Hiding the display surfaces below does not
+disable sending.
+
+Return mode (both lists): the pencil action on a card opens the code in the **Editor**
+pre-filled with that share's code. `MainApp` remembers the return target
+(`pendingReturnShare` + `pendingReturnOrigin`); **More → Send back to {name}** posts the
+edited code in place and returns to the originating list. `New`/`Open`/Back clear the
+target so another file is never accidentally sent back.
 
 ---
 
@@ -47,7 +55,15 @@ unread, inbox only), `name · date` line (plus `· Read/Unread` in sent mode), t
 note if present, then the first 3 lines of code as plain monospace text. Trash icon
 deletes your side. Tap → Documentation (inbox taps also mark read; sent taps never do).
 
-**Settings people lists** (`SharingPeopleGroup`, SettingsScreen.kt:365) — one
+Cards on both sides also carry:
+- a `Returned · Updated by {name}` label on the meta line once the share has been
+  updated (the backend derives it from `code_share_updates`; the share itself is mutated),
+- a **pencil icon** that opens the code in the Editor to update it in place
+  (`onEditAndSendBack` — both inbox and sent cards),
+- a **history icon** once the share has updates, opening `ShareHistoryDialog`
+  (`GET /shares/{id}/history`, newest first) showing who updated, when, and the note.
+
+**Settings people lists** (`SharingPeopleGroup` / `SharingPersonRow` in `ui/screens/settings/SharingPeopleLists.kt`) — one
 `SettingsSection` surface, two groups separated by a divider. Each row: initial
 avatar, name, `N shares [· K unread | · K read | · Not read yet]`. Has its own
 loading row, error row, and empty texts, independent of the Shared screens.
@@ -93,13 +109,13 @@ app-wide; change only sharing by editing the `style =` argument at the call site
 
 | You want to change… | Edit |
 |---------------------|------|
-| Dashboard card look (shape, border, icon chip 40dp/10dp, padding 16/14dp) | `DashboardLinkCard` in `SharedComponents.kt:247`. ⚠ Shared with Favourites — edits affect that card too; for sharing-only changes, wrap or copy the composable. |
+| Dashboard card look (shape, border, icon chip 40dp/10dp, padding 16/14dp) | `DashboardLinkCard` in `SharedComponents.kt`. ⚠ Shared with Favourites and Coding Quizzes — edits affect those cards too; for sharing-only changes, wrap or copy the composable. |
 | Dashboard icons/titles/subtitles | the two `DashboardLinkCard(...)` calls in `DashboardScreen.kt` (`Icons.Default.Share`, “Shared with me/by me”) |
 | Share card shape/radius (16dp), padding (14dp), avatar (36dp circle), unread dot (7dp), code preview (3 lines, monospace 12.5sp-ish) | `ShareCard` in `ShareComponents.kt` — all literals there |
 | Counts header card (surface, outline border, 16dp, padding 14dp, two-line text) | `ShareStatsHeader` in `ShareComponents.kt` |
-| Settings row look (40dp avatar, `primary.copy(alpha = 0.1f)` chip, 16/8dp padding) | `SharingPersonRow` in `SettingsScreen.kt` |
+| Settings row look (40dp avatar, `primary.copy(alpha = 0.1f)` chip, 16/8dp padding) | `SharingPersonRow` in `SharingPeopleLists.kt` |
 | Settings section container (20dp surface, section title) | `SettingsSection` in `SettingsScreen.kt` — shared with General/Editor/About sections |
-| Text wording (“2 shares · 2 read”, “Not read yet”, empty texts) | the string building in `SharingPersonRow`, `ShareStatsHeader`, `EmptyShares`, and the `emptyText =` arguments in `SettingsScreen` |
+| Text wording (“2 shares · 2 read”, “Not read yet”, empty texts) | the string building in `SharingPersonRow` (in `SharingPeopleLists.kt`), `ShareStatsHeader`, `EmptyShares`, and the `emptyText =` arguments in `SettingsScreen` |
 | Spacing between cards | `verticalArrangement = Arrangement.spacedBy(10.dp)` + `contentPadding` in the `LazyColumn` in `SharedScreen` |
 
 After any design change: `./gradlew :app:installDebug`, then check on the emulator
@@ -153,6 +169,13 @@ with”, drop “Users who shared code with me”), delete that `SharingPeopleGr
 call **and** the `HorizontalDivider` next to it. Unhide by putting them back —
 both calls sit directly under the `SettingsSection(title = "Code Sharing")` line.
 
+### Edit / history actions on the cards
+
+Rendered inside `ShareCard` (`ShareComponents.kt`): the pencil button and the history
+button. Remove those two `IconButton`s to hide the edit/history flow; they live next to
+the trash icon in `ShareCard` and are gated on `onEditAndSendBack != null` /
+`item.returnedAt != null`.
+
 ### Counts header on the Shared screens
 
 Rendered by one line — `stats?.let { ShareStatsHeader(it) }` at the top of
@@ -187,7 +210,10 @@ are unaffected and keep working for other clients.
 | Dashboard cards | `ui/screens/dashboard/DashboardScreen.kt`, card itself in `ui/components/SharedComponents.kt` |
 | Shared lists | `ui/screens/share/SharedScreen.kt` (data/screen) |
 | Counts header, share card, empty state | `ui/screens/share/ShareComponents.kt` |
-| Settings people lists | `ui/screens/settings/SharingPeopleLists.kt` (`SharingPeopleGroup`, `SharingPersonRow`); host section in `SettingsScreen.kt` |
+| Settings people lists | `ui/screens/settings/SharingPeopleLists.kt` (`SharingPeopleGroup`, `SharingPersonRow`); host `SettingsSection("Code Sharing")` in `SettingsScreen.kt` |
+| Return mode (both lists) | `ui/screens/MainApp.kt` (`pendingReturnShare`, `pendingReturnOrigin`) + `ui/screens/editor/EditorScreen.kt` (`More → Send back to {name}`) |
+| Update history dialog | `ui/screens/share/ShareComponents.kt` (`ShareHistoryDialog`) + `data/repository/ShareRepository.kt` (`history()`) |
 | Navigation | `ui/screens/MainApp.kt` (`Screen.Shared`, `Screen.SentShares`) |
 | Colours / type | `ui/theme/Color.kt`, `ui/theme/Type.kt` |
 | Models + API + repository | `data/api/ShareModels.kt`, `data/api/CodeApiService.kt`, `data/repository/ShareRepository.kt` |
+| Title field in send dialog | `ui/screens/share/ShareCodeDialog.kt` (optional **Title (optional)** input; blank falls back to the caller's default) |

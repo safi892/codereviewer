@@ -265,10 +265,9 @@ private suspend fun signupUser(
 }
 ```
 
-Do not forget **both** call sites of `validateSignup` / `signupUser`: the Button
-`onClick` (line ~253) and the Confirm Password field's `KeyboardActions.onDone`
-(line ~210). Miss one and "Sign Up" works but the keyboard "Done" path sends an
-empty phone.
+Do not forget **both** call sites of `validateSignup` / `signupUser`: the Sign Up
+button's `onClick` and the Confirm Password field's `KeyboardActions.onDone`.
+Miss one and "Sign Up" works but the keyboard "Done" path sends an empty phone.
 
 ### 3.4 `data/local/AuthStorage.kt` — only if it must survive restart
 

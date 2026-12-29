@@ -2,7 +2,7 @@
 
 [← Previous: Project map & build](03-project-map-and-build.md) · [Index](../README.md) · [Next: Screens tour →](05-screens-tour.md)
 
-This chapter follows the app from the moment Android launches it to the moment you can tap a button, and explains the entire navigation system (which is only ~190 lines of Kotlin).
+This chapter follows the app from the moment Android launches it to the moment you can tap a button, and explains the entire navigation system (`CodeReviewerApp` in `ui/screens/MainApp.kt`).
 
 ---
 
@@ -80,11 +80,14 @@ File: `ui/screens/MainApp.kt`
 enum class Screen {
     Splash, Welcome, Login, Signup,
     Dashboard, History, CodeInput, Editor,
+    Favorites, Shared, SentShares,
+    Quizzes, CreateQuiz, QuizSubmit, QuizReport,
+    MultiFile, TopUsers,
     Documentation, Settings, PrivacyPolicy
 }
 ```
 
-That is the complete navigation graph. There are no routes, no arguments, no back stack.
+That is the complete navigation graph: **20 routes**. There are no route paths, no arguments and no back stack.
 
 ### The current screen
 
@@ -125,7 +128,7 @@ val showBottomBar = currentScreen in listOf(
 )
 ```
 
-Only the four primary destinations show the bottom navigation. Login, signup, code input, documentation and privacy are “pushed” screens with their own top-bar back arrow.
+Only the four primary destinations show the bottom navigation. All other screens are “pushed” screens with their own top-bar back arrow.
 
 The bar itself (`ui/components/AppBottomNavigation.kt`) is a Material 3 `NavigationBar` with four items. Selecting an item simply sets `currentScreen`.
 
@@ -133,33 +136,52 @@ The bar itself (`ui/components/AppBottomNavigation.kt`) is a Material 3 `Navigat
 
 ## 3. Full navigation map
 
-```mermaid
-flowchart TD
-    Splash -->|"not logged in"| Welcome
-    Splash -->|"token stored"| Dashboard
-    Welcome -->|"Get Started / Login"| Login
-    Login -->|"success"| Dashboard
-    Login -->|"Sign Up"| Signup
-    Signup -->|"success"| Dashboard
-    Signup -->|"Login"| Login
-    Dashboard -->|"Analyze"| CodeInput
-    Dashboard -->|"Editor"| Editor
-    CodeInput -->|"Cancel / back arrow"| Dashboard
-    CodeInput -->|"Run AI Scan / Open in Editor"| Editor
-    Editor -->|"back arrow"| Dashboard
-    Editor -->|"Analyze / Optimize"| Documentation
-    Documentation -->|"back arrow"| EditorOrHistory["Editor or History<br/>(wherever you came from)"]
-    History -->|"tap a row"| Documentation
-    Settings -->|"Privacy Policy"| PrivacyPolicy
-    PrivacyPolicy -->|"back arrow"| Settings
-    Settings -->|"Logout"| Welcome
-```
+| From | Action | To |
+|---|---|---|
+| Splash | not logged in | Welcome |
+| Splash | token stored | Dashboard |
+| Welcome | Get Started | Login |
+| Login | success | Dashboard |
+| Login | Sign Up | Signup |
+| Signup | success | Dashboard |
+| Signup | Login | Login |
+| Dashboard | Analyze | CodeInput |
+| Dashboard | Editor card | Editor |
+| Dashboard | Favourites | Favorites |
+| Dashboard | Shared with me | Shared |
+| Dashboard | Shared by me | SentShares |
+| Dashboard | Coding Quizzes | Quizzes |
+| CodeInput | back | Dashboard |
+| CodeInput | Analyze / Open in Editor | Editor |
+| Editor | back | Dashboard |
+| Editor | Multi-file dedupe | MultiFile |
+| Editor | Analyze / Optimize | Documentation |
+| History | tap a row | Documentation |
+| Favorites | back | Dashboard |
+| Favorites | open in editor | Editor |
+| Shared / SentShares | back | Dashboard |
+| Shared / SentShares | open a share | Documentation |
+| Shared / SentShares | edit and send back | Editor |
+| Documentation | back | `docOriginScreen` (Editor, History, Shared or SentShares) |
+| Quizzes | back | Dashboard |
+| Quizzes | Create Quiz | CreateQuiz |
+| Quizzes | open assigned quiz | QuizSubmit |
+| Quizzes | open report (teacher) | QuizReport |
+| CreateQuiz | back / created | Quizzes |
+| QuizSubmit / QuizReport | back | Quizzes |
+| MultiFile | back | Dashboard |
+| TopUsers | back | Dashboard (**no live entry point** in UI) |
+| Settings | Privacy Policy | PrivacyPolicy |
+| PrivacyPolicy | back | Settings |
+| Settings | Logout | Welcome |
 
-Bottom bar (available on Dashboard, History, Editor, Settings):
+Bottom bar (visible only on Dashboard, History, Editor, Settings):
 
 ```
 Dashboard ⇄ History ⇄ Editor ⇄ Settings
 ```
+
+`Documentation` has a defensive guard: if `pendingDoc` is null it immediately sends the user back to `Editor`.
 
 ---
 
@@ -202,22 +224,27 @@ Why the `key` counter? Suppose the user opens code A, edits it, then opens code 
 ### B) Analysis results pushed into Documentation
 
 ```kotlin
-var pendingDocExplanation by remember { mutableStateOf("") }
-var pendingDocCommentedCode by remember { mutableStateOf("") }
-var pendingDocOptimizedCode by remember { mutableStateOf<String?>(null) }
-var pendingDocOptVerified by remember { mutableStateOf(false) }
-var pendingDocSpeedup by remember { mutableDoubleStateOf(0.0) }
-var pendingDocOptNote by remember { mutableStateOf<String?>(null) }
-var pendingDocFileName by remember { mutableStateOf("analysis.cpp") }
+var pendingDoc by remember { mutableStateOf<DocumentationPayload?>(null) }
 var docOriginScreen by remember { mutableStateOf(Screen.Editor) }
 ```
 
-`docOriginScreen` implements a one-level back stack: Documentation’s back arrow returns to wherever the user came from (Editor or History).
+`DocumentationPayload` is one immutable object (it replaces the old seven `pendingDoc*` variables). `docOriginScreen` implements a one-level back stack: Documentation’s back arrow returns to wherever the user came from.
 
-- From **Editor** → Analyze/Optimize callback fills these values, sets `docOriginScreen = Screen.Editor`.
-- From **History** → row click fills explanation/commented code, sets `docOriginScreen = Screen.History`.
+- From **Editor** → Analyze/Optimize builds the payload, sets `docOriginScreen = Screen.Editor`.
+- From **History** → `DocumentationPayload.fromHistory(...)` rebuilds the payload (function names are derived from the saved commented code), sets `docOriginScreen = Screen.History`.
+- From **Shared / SentShares** → `DocumentationPayload.fromShare(...)` builds a read-only payload, sets `docOriginScreen` to that list.
 
-Documentation also receives optional `onOpenInEditor`, which pushes code back into the Editor using mechanism A.
+Documentation also receives `onOpenInEditor`, which pushes code back into the Editor using mechanism A.
+
+### D) Editing a share to return
+
+```kotlin
+var pendingReturnShare by remember { mutableStateOf<ShareItem?>(null) }
+var pendingReturnOrigin by remember { mutableStateOf(Screen.Shared) }
+var activeQuizId by remember { mutableIntStateOf(0) }
+```
+
+`pendingReturnShare` is non-null while the Editor is editing a share to send updated code back. `pendingReturnOrigin` chooses the back/return destination. `activeQuizId` passes the selected quiz id into `QuizSubmit` and `QuizReport`; it is `remember` state, so it is lost on rotation.
 
 ### C) Bottom-bar warnings
 
@@ -254,7 +281,7 @@ Each branch constructs a composable and passes lambdas for navigation. There is 
 
 This is why the Editor keeps your text when you visit History and come back: the **ViewModel** survives, even though `EditorScreen` was destroyed and is recreated. The `AndroidView` is recreated and seeded from `editorViewModel.currentContent`.
 
-**Subtle consequence:** if you type and immediately switch tabs before the 250 ms debounce fires, the last few keystrokes may not reach the ViewModel and are lost when the screen is recreated. Pressing Analyze/Save flushes synchronously, so those paths are safe. See [chapter 06](06-the-editor.md#text-synchronisation).
+**Subtle consequence:** if you type and immediately switch tabs before the 250 ms debounce fires, the last few keystrokes may not reach the ViewModel and are lost when the screen is recreated. Pressing Analyze/Save flushes synchronously, so those paths are safe. See [chapter 06](06-the-editor.md#5-text-synchronisation).
 
 ---
 

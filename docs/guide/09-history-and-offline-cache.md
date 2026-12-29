@@ -322,18 +322,24 @@ AnalysisHistoryItem(
 
 ### Tapping a row
 
-`HistoryScreen` calls `onItemClick(item)`. `MainApp` copies the fields into the `pendingDoc*` state and opens **Documentation**:
+`HistoryScreen` calls `onItemClick(item)`. `MainApp` builds one `DocumentationPayload` with `DocumentationPayload.fromHistory(...)` and opens **Documentation**:
 
 ```kotlin
-pendingDocExplanation   = historyItem.explanation
-pendingDocCommentedCode = historyItem.commentedCode.ifBlank { historyItem.inputCode }
-pendingDocOptimizedCode = null
-pendingDocFileName      = historyItem.title
-docOriginScreen         = Screen.History
-currentScreen           = Screen.Documentation
+pendingDoc = DocumentationPayload.fromHistory(
+    explanation = historyItem.explanation,
+    commentedCode = historyItem.commentedCode,
+    inputCode = historyItem.inputCode,
+    optimizedCode = historyItem.optimizedCode,
+    optimizationVerified = historyItem.optimizationVerified,
+    speedup = historyItem.speedup,
+    optimizationNote = historyItem.optimizationNote,
+    fileName = historyItem.title
+)
+docOriginScreen = Screen.History
+currentScreen = Screen.Documentation
 ```
 
-So the Documentation back arrow returns to History. No optimized code is available for past analyses because it is not stored server-side.
+So the Documentation back arrow returns to History. Optimized code and its metadata are used when present in the history entry. The function list is rebuilt from the saved commented code (`deriveFunctionsFromCommentedCode`), because the server does not store the `functions[]` array in history.
 
 ### Dead code
 

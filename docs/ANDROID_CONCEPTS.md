@@ -31,7 +31,8 @@ Each layer has one job, and the concepts below exist to keep those jobs separate
                             │ suspend calls
 ┌───────────────────────────▼──────────────────────────────────┐
 │  Repository                                                  │
-│  CodeRepository, AuthRepository                              │
+│  AuthRepository, CodeRepository, ShareRepository,            │
+│  QuizRepository                                              │
 │  - one place for network + cache logic                       │
 │  - switches to Dispatchers.IO                                │
 └───────────────┬───────────────────────────────┬──────────────┘

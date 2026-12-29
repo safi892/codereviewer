@@ -66,6 +66,8 @@ Every term used in this guide, in plain English, with where it appears in CppLen
 
 **`derivedStateOf`** — Compose helper for a value computed from other state; recomputes only when inputs change.
 
+**`DocumentationPayload`** — Immutable data object passed from `MainApp` to the Documentation screen. Factories: `fromAnalysis`, `fromOptimization`, `fromHistory`, `fromShare`.
+
 **Dispatcher** — A coroutine thread pool. `Main` (UI), `IO` (blocking work), `Default` (CPU work).
 
 **DTO** — Data Transfer Object: a class that mirrors a JSON payload (e.g. `AnalyzeResponse`).
@@ -75,6 +77,8 @@ Every term used in this guide, in plain English, with where it appears in CppLen
 ---
 
 ## F
+
+**Favourites** — Code snippets saved locally in SQLite (`favorites.db`, via `FavoritesDbHelper`). They are not tied to the account and are not cleared on logout.
 
 **`finally`** — Kotlin block that always runs; used to reset loading flags after success/failure/cancellation.
 
@@ -170,6 +174,12 @@ Every term used in this guide, in plain English, with where it appears in CppLen
 
 ---
 
+## Q
+
+**Quiz** — Teacher-assigned coding quiz flows (`/quizzes/*`) in `ui/screens/quiz/`: list, create, submit, report.
+
+---
+
 ## R
 
 **`recomposition`** — Compose re-running composables whose observed state changed.
@@ -178,7 +188,7 @@ Every term used in this guide, in plain English, with where it appears in CppLen
 
 **`rememberSaveable`** — Like `remember`, but also survives Activity recreation (rotation/process death).
 
-**Repository** — A class that hides data sources from the UI (`AuthRepository`, `CodeRepository`).
+**Repository** — A class that hides data sources from the UI: `AuthRepository`, `CodeRepository`, `ShareRepository`, and `QuizRepository`. `AuthRepository`, `ShareRepository`, and `QuizRepository` return `Result<T>`; `CodeRepository` throws exceptions on failure.
 
 **Retrofit** — Library that turns an annotated interface into HTTP calls.
 
@@ -195,6 +205,10 @@ Every term used in this guide, in plain English, with where it appears in CppLen
 **`@SerializedName`** — Gson annotation mapping a Kotlin property to a different JSON field name.
 
 **Session** — A logged-in state represented by a token.
+
+**Share** — Code sharing between users (`/shares/*`) in `ui/screens/share/`: send, inbox/sent lists, open read-only, edit and return, history, delete.
+
+**SQLite** — Local on-device database. Used by the app only for favourites.
 
 **`SharedPreferences`** — Simple key–value storage. Used for auth data.
 

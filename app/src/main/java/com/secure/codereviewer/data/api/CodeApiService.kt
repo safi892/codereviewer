@@ -122,4 +122,38 @@ interface CodeApiService {
     suspend fun deleteShare(
         @Path("id") id: Int
     ): Response<ShareActionResponse>
+
+    // Teacher coding quizzes
+    @POST("quizzes")
+    suspend fun createQuiz(
+        @Body request: CreateQuizRequest
+    ): Response<QuizSummary>
+
+    @GET("quizzes/created")
+    suspend fun getCreatedQuizzes(): Response<QuizListResponse>
+
+    @GET("quizzes/assigned")
+    suspend fun getAssignedQuizzes(): Response<QuizListResponse>
+
+    @GET("quizzes/{id}")
+    suspend fun getQuizDetail(
+        @Path("id") id: Int
+    ): Response<QuizDetailResponse>
+
+    @POST("quizzes/{id}/submit")
+    suspend fun submitQuiz(
+        @Path("id") id: Int,
+        @Body request: SubmitQuizRequest
+    ): Response<QuizSubmissionResult>
+
+    @GET("quizzes/{id}/report")
+    suspend fun getQuizReport(
+        @Path("id") id: Int
+    ): Response<QuizReportResponse>
+
+    @GET("quizzes/{id}/report/{studentId}/history")
+    suspend fun getStudentQuizHistory(
+        @Path("id") id: Int,
+        @Path("studentId") studentId: Int
+    ): Response<QuizSubmissionHistoryResponse>
 }

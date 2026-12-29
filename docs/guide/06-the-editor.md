@@ -6,8 +6,8 @@ The Editor is where the app earns its keep: a real code editor, live syntax chec
 
 **Files:**
 
-- `ui/screens/editor/EditorScreen.kt` (~890 lines) — the UI.
-- `ui/screens/editor/EditorViewModel.kt` (~290 lines) — state and orchestration.
+- `ui/screens/editor/EditorScreen.kt` (~1,080 lines) — the UI.
+- `ui/screens/editor/EditorViewModel.kt` (~320 lines) — state and orchestration.
 - `util/EditorSetup.kt` (~120 lines) — Sora/TextMate initialisation.
 
 ---
@@ -32,7 +32,8 @@ EditorScreen (Composable)
 └── Scaffold
     ├── TopAppBar
     │     title: filename + Saved/Unsaved dot
-    │     actions: New · Open · Save · Save As
+    │     actions: New · Open · Save · Multi · Star · More
+    │              More menu: Share code · Save As · Send back (return mode)
     ├── Column
     │     ├── SyntaxValidationBar        (animated visibility)
     │     ├── Box(weight 1f)
@@ -79,10 +80,10 @@ LaunchedEffect(editorRef) {
 | | `currentFileName` | Display name, default `main.cpp` |
 | | `currentUri` | SAF Uri if the file is backed by disk |
 | | `externalContentVersion` | Counter bumped when the VM replaces the text |
-| Optimization | `isOptimizationEnabled` | Toggle: also optimize during Analyze |
-| | `isOptimizing`, `optimizationResult` | In-flight flag + last result |
+| Optimization | `isOptimizationEnabled` | Flag: also optimize during Analyze (no visible switch; defaults to false) |
+| | `isOptimizing`, `optimizationResult`, `defects` | In-flight flag + last result + supplementary defect checks |
 | Validation | `isValidating`, `isSyntaxValid`, `validationMessage`, `validationErrorLine`, `currentSuggestedFix` | Server syntax feedback |
-| Analysis | `isAnalyzing`, `analysisError`, `lastExplanation`, `lastCommentedCode`, `needsReview` | AI result |
+| Analysis | `isAnalyzing`, `analysisError`, `selectedOutputLanguage`, `lastExplanation`, `lastCommentedCode`, `lastAnalysisResponse`, `needsReview` | AI result |
 | Sheet | `selectedResultTab`, `showResultsSheet` | Bottom-sheet UI state |
 | Internal | `validationInput` | `MutableStateFlow<String>` feeding the debounce pipeline |
 
@@ -160,7 +161,7 @@ Debounce means the ViewModel can be up to 250 ms stale. Before any action that n
 editorViewModel.syncFromEditor(editorRef?.text?.toString())
 ```
 
-`syncFromEditor` only updates if the text actually differs. This is called before Analyze, Optimize, Save and Save As.
+`syncFromEditor` only updates if the text actually differs. This is called before Analyze, Optimize, Save, Save As, Star, Share, and Send back.
 
 ### The trade-off
 
@@ -245,7 +246,7 @@ The server sends both a complete corrected `code` and a list of `edits`; the app
 
 ### Entry point
 
-Two ways to arrive at the Editor with code: from Code Input (pasted/loaded) or from History/Documentation. Either way, `MainApp` sets `pendingEditorContent` and bumps the key, and `EditorScreen` calls `openContent(...)`.
+Ways to arrive at the Editor with content: from Code Input (pasted or loaded), Favourites, Shared/SentShares (edit and send back), or Documentation (Open in Code Editor). `MainApp` sets `pendingEditorContent` and `pendingEditorFileName` and bumps `pendingEditorContentKey`; `EditorScreen` calls `openContent(...)`.
 
 Pressing **Analyze Code**:
 
@@ -254,10 +255,12 @@ editorViewModel.syncFromEditor(editorRef?.text?.toString())
 editorViewModel.analyzeCurrentCode { result, opt ->
     if (onOpenDocumentation != null) {
         onOpenDocumentation(
-            finalExplanation, result.commented_code,
-            opt?.code, opt?.verified ?: false,
-            opt?.speedup ?: 0.0, opt?.note,
-            editorViewModel.currentFileName
+            DocumentationPayload.fromAnalysis(
+                result,
+                opt,
+                editorViewModel.currentFileName,
+                editorViewModel.defects
+            )
         )
     } else {
         editorViewModel.showResultsSheet = true
@@ -279,7 +282,12 @@ fun analyzeCurrentCode(onAnalysisComplete: (AnalyzeResponse, OptimizeResponse?) 
 
     viewModelScope.launch {
         try {
-            val (result, opt) = coroutineScope {
+            val (result, opt, found) = coroutineScope {
+                val checked = async {
+                    try { repository.getDefects(code) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }      // supplementary, never fatal
+                }
                 val optimization = if (runOptimization) {
                     isOptimizing = true
                     async {
@@ -290,14 +298,16 @@ fun analyzeCurrentCode(onAnalysisComplete: (AnalyzeResponse, OptimizeResponse?) 
                     }
                 } else null
 
-                val analysis = repository.analyzeCode(code = code, outputLanguage = "english")
-                analysis to optimization?.await()
+                val analysis = repository.analyzeCode(code = code, outputLanguage = selectedOutputLanguage)
+                Triple(analysis, optimization?.await(), checked.await())
             }
 
             lastExplanation  = result.explanation
             lastCommentedCode = result.commented_code
-            needsReview      = result.needs_review
+            lastAnalysisResponse = result
+            needsReview      = result.needs_review == true
             optimizationResult = opt
+            defects = found
             selectedResultTab = 0
             onAnalysisComplete(result, opt)
         } catch (e: CancellationException) {
@@ -315,11 +325,12 @@ fun analyzeCurrentCode(onAnalysisComplete: (AnalyzeResponse, OptimizeResponse?) 
 Key design points:
 
 1. **Snapshot** `code` before launching. Typing during the 30–300 second call cannot change what is sent.
-2. **`/analyze` and `/optimize` run concurrently** with `async`. Total wait ≈ the slower call instead of the sum.
-3. **Structured concurrency**: if `/analyze` throws, `coroutineScope` cancels the `async` optimization automatically.
-4. **Optimization failure is tolerated**: it returns `null`, and the analysis result is still shown.
+2. **`/analyze`, `/optimize` (when enabled), and `/defects` run concurrently** with `async`. Total wait ≈ the slower call instead of the sum.
+3. **Structured concurrency**: if `/analyze` throws, `coroutineScope` cancels the `async` optimization and defect checks automatically.
+4. **Supplementary failures are tolerated**: `/optimize` and `/defects` return `null`; the analysis result is still shown.
 5. **One loading flag per action** disables both buttons (`isAnalyzing || isOptimizing`).
 6. `analysisError` triggers a `Toast` in the screen via `LaunchedEffect(analysisError)`.
+7. **Output language** comes from `selectedOutputLanguage` (English by default; the Roman Urdu picker is behind `enableRomanUrdu = false`).
 
 ### Sequence
 
@@ -341,12 +352,15 @@ sequenceDiagram
     and optimization enabled
         VM->>R: optimizeCode(code)
         R->>API: POST /optimize
+    and always
+        VM->>R: getDefects(code)
+        R->>API: POST /defects
     end
-    API-->>R: AnalyzeResponse / OptimizeResponse
+    API-->>R: AnalyzeResponse / OptimizeResponse / DefectsResponse
     R-->>VM: results
     VM->>VM: store state, isAnalyzing = false
     VM-->>S: callback(result, opt)
-    S->>S: onOpenDocumentation(...)
+    S->>S: onOpenDocumentation(DocumentationPayload.fromAnalysis(...))
 ```
 
 ### Optimization-only path
@@ -354,12 +368,12 @@ sequenceDiagram
 The **Optimize** button calls `optimizeCurrentCode`:
 
 - guarded by `isOptimizing` and blank content,
-- calls only `/optimize`,
-- stores `optimizationResult`,
-- copies `opt.code` into `lastCommentedCode` and `opt.explanation` into `lastExplanation` so the sheet has something to show,
-- then invokes the same Documentation callback with `(opt.explanation, opt.code, opt.code, ...)`.
+- calls `/optimize` and the supplementary `/defects` checks concurrently,
+- stores `optimizationResult` and `defects`,
+- copies the optimized code into `lastCommentedCode` and `opt.explanation` into `lastExplanation` so the sheet has something to show,
+- then calls `onOpenDocumentation(DocumentationPayload.fromOptimization(opt, currentFileName, defects))`.
 
-Because `commentedCode == optimizedCode` in this path, Documentation’s “Commented/Optimized” toggle is hidden (it only appears when both exist **and differ**).
+`fromOptimization` puts the annotated rewrite (or `opt.code`) into both `commentedCode` and `optimizedCode`, so Documentation’s “Commented/Optimized” toggle is hidden (it only appears when both exist **and differ**).
 
 ---
 
@@ -386,7 +400,7 @@ if (editorViewModel.showResultsSheet) {
 
 However, `showResultsSheet` is only set to `true` when `onOpenDocumentation == null`. `MainApp` **always** passes `onOpenDocumentation`, so in the assembled app the sheet is never shown; results go straight to the Documentation screen. The sheet remains as a fallback/legacy path and as dead UI for now.
 
-The sheet’s header uses `viewModel.needsReview` to show “Human review suggested” vs “Analysis verified”. That is the only place `needsReview` is displayed.
+The sheet’s header uses `viewModel.needsReview` to show “Human review suggested” vs “Analysis verified”. `FunctionsTab` also renders a review banner from `payload.needsReview` / `reviewReasons`, but that tab is currently hidden.
 
 ---
 
@@ -396,9 +410,11 @@ The editor never touches raw file paths. It uses the **Storage Access Framework*
 
 | Action | Contract | Notes |
 |---|---|---|
-| Open | `OpenDocument` with `text/plain`, `text/x-c++src` | Result Uri passed to `loadFile` |
-| Save As | `CreateDocument("text/x-c++src")` | Prompts for a new file |
-| Save | — | Writes to the existing `currentUri` |
+| Open | `OpenDocument` with `text/plain`, `text/x-c++src` | Top-bar **Open**; result Uri passed to `loadFile` |
+| Save As | `CreateDocument("text/x-c++src")` | **More → Save As**; prompts for a new file |
+| Save | — | Top-bar **Save**, enabled only when `currentUri != null`; writes to the existing `currentUri` |
+| Star | — | Saves a copy to local favourites (`FavoritesDbHelper`), not a file |
+| Share | — | `ShareCodeDialog` from **More → Share code**, not a file |
 
 ### Load
 

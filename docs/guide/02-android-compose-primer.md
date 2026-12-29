@@ -311,8 +311,10 @@ SAF is the modern Android way to open/save files: the user picks a file in a sys
 └──────────────────────┬───────────────────────┘
                        │ suspend calls
 ┌──────────────────────▼───────────────────────┐
-│  Repository  (AuthRepository, CodeRepository)│
+│  Repository  (Auth, Code, Share, Quiz)       │
 │  • error mapping, caching, IO dispatcher     │
+│  Note: Favourites/Shares/Quiz screens call    │
+│  their repository from the screen directly.   │
 └───────────┬──────────────────────┬───────────┘
             │                      │
 ┌───────────▼─────────┐  ┌─────────▼───────────┐

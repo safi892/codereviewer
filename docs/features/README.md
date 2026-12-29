@@ -16,6 +16,7 @@ One file per functionality. Each answers the same four questions:
 | 05 | [History & favourites](05-history-favourites.md) | server history + local cache, local SQLite favourites |
 | 06 | [Code sharing](06-sharing.md) | send dialog, Shared with me / Shared by me, stats header, Settings people lists (**deep dive:** [../SHARING.md](../SHARING.md), [../SHARING_UI.md](../SHARING_UI.md)) |
 | 07 | [Settings, top users & privacy](07-settings-and-misc.md) | Settings sections, TopUsers, PrivacyPolicy |
+| 08 | [Coding quizzes](08-quizzes.md) | teacher-assigned C++ quizzes, automated compile + rule checks, per-student reports |
 
 These files are **not committed by an automatic process** — they are plain docs in
 the repo. Nothing in this folder runs.

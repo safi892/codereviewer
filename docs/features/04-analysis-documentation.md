@@ -9,8 +9,8 @@ Analyze/optimize produce a result; Documentation displays it read-only.
 | Screen shell | `ui/screens/documentation/DocumentationScreen.kt` | top bar (share, copy, open-in-editor), tab state, `callableNames`, function sheet state |
 | Tabs | `OverviewTab.kt`, `ExplanationTab.kt`, `CodeTab.kt`, `FunctionsTab.kt` | Overview = explanation + commented code; Explanation; Code (commented/optimized toggle); Functions list |
 | Shared bits | `DocumentationCommon.kt` | copy button, hint, section headers used by tabs |
-| Payload | `DocumentationPayload.kt` | `fromAnalyze/fromHistory/fromShare/fromFile`-style factories → one immutable payload; `deriveFunctionsFromCommentedCode` fallback in `data/api/FunctionFallback.kt` |
-| Function detail | `FunctionDetailSheet.kt`, `FunctionDetailView.kt` | bottom sheet for one function |
+| Payload | `DocumentationPayload.kt` | `fromAnalysis`, `fromOptimization`, `fromHistory`, `fromShare` factories → one immutable payload; `deriveFunctionsFromCommentedCode` fallback in `data/api/FunctionFallback.kt` |
+| Function detail | `FunctionDetailSheet.kt`, `FunctionDetailView.kt` | call popup sheet (`FunctionDetailSheet`) and full function page (`FunctionDetailView`) |
 | Tappable names | `CallableCode.kt` | `buildCallableCode`, `codeMask`, `isDefinition`, `CallableCodeBlock` — deep dive: [../CALLABLE_CODE.md](../CALLABLE_CODE.md) |
 | Enter animation | `DocumentationTransition.kt` | screen slide/fade on arrival (the old explanation typewriter animation was removed; explanation is now plain `Text`) |
 
@@ -24,8 +24,10 @@ Analyze/optimize produce a result; Documentation displays it read-only.
   (`deriveFunctionsFromCommentedCode`) because function arrays are not stored
   server-side in history.
 - `callableNames` = analysis + optimization function names; empty ⇒ code renders
-  as plain text (history/old payloads), tappable only on the commented-code view
-  (`enableCalls = isShowingCommentedCode`).
+  as plain text (old payloads). `enableCalls = isShowingCommentedCode` is true on
+  either annotated view (the original commented code or the optimized rewrite), not
+  on arbitrary text. Flags in `DocumentationScreen.kt`: `SHOW_FUNCTIONS_TAB = false`
+  (Functions tab hidden) and `SHOW_CALLABLE_CALLS = true` (tappable names on).
 - Defects are supplementary: a failed defects call never fails analyze/optimize.
 
 ## Update UI design

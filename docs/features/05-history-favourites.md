@@ -9,7 +9,7 @@ SQLite only. They are different features that happen to sit next to each other.
 |-------|------|------|
 | History screen | `ui/screens/history/HistoryScreen.kt` | search, list, share icon per row, `shareTarget` dialog state |
 | History state | `ui/screens/history/HistoryViewModel.kt` | `loadInitial/refresh/loadMore/fetch`, `HistoryUiItem` mapping |
-| History row | `AnalysisHistoryItem` in `ui/components/SharedComponents.kt:308` | title, meta, bug/warning/debt chips, optional share icon + chevron |
+| History row | `AnalysisHistoryItem` in `ui/components/SharedComponents.kt` | title, meta, bug/warning/debt chips, optional share icon + chevron |
 | Favourites screen | `ui/screens/favorites/FavoritesScreen.kt` | list from local DB, open-in-editor |
 | Favourites store | `data/local/FavoritesDbHelper.kt` | SQLite: `insert/getAll/delete/isFavorite` |
 
@@ -22,7 +22,8 @@ SQLite only. They are different features that happen to sit next to each other.
   code when opening a row (see 04).
 - **Favourites:** 100% local SQLite (`FavoritesDbHelper`, table created in
   `onCreate`). No API, no account sync: favourites belong to the device profile
-  that created them. Star/save buttons in the Editor write here.
+  that created them. Star/save buttons in the Editor write here. Logout does
+  **not** clear favourites (`AuthRepository.logout` clears auth and history cache).
 
 ## Update UI design
 

@@ -24,7 +24,7 @@ ViewModels ──► data/repository
 
 Rules:
 
-1. **UI never calls Retrofit directly.** A composable calls a ViewModel or a callback; the ViewModel calls a repository.
+1. **UI should not call Retrofit directly.** A composable calls a ViewModel or a callback; the ViewModel calls a repository. Current exceptions: `TopUsersScreen` calls `RetrofitClient.api.getTopUsers(...)` and `MultiFileScreen` calls `RetrofitClient.api.deduplicate(...)` directly.
 2. **Repositories own threading.** Every network/disk function wraps its body in `withContext(Dispatchers.IO)`.
 3. **DTOs are dumb.** No formatting, no Android imports, no business logic.
 4. **`ui/theme` imports nothing from `ui/screens`.** The dependency arrow only points one way.
@@ -39,11 +39,14 @@ Rules:
 ```
 com.secure.codereviewer
 ├── MainActivity.kt                 # process entry, storage init, preload
+├── AppConfig.kt                    # SHOW_FAVORITES, SHOW_SHARES
 ├── data
+│   ├── HistoryEvents.kt            # shared history-saved event
 │   ├── api     AnalyzeModels.kt, AuthModels.kt, CodeApiService.kt,
-│   │           RetrofitClient.kt, FunctionFallback.kt
-│   ├── local   AuthStorage.kt, HistoryStorage.kt
-│   └── repository  AuthRepository.kt, CodeRepository.kt
+│   │           RetrofitClient.kt, FunctionFallback.kt, ShareModels.kt, QuizModels.kt
+│   ├── local   AuthStorage.kt, HistoryStorage.kt, FavoritesDbHelper.kt
+│   └── repository  AuthRepository.kt, CodeRepository.kt,
+│                   ShareRepository.kt, QuizRepository.kt
 ├── ui
 │   ├── components  AppBottomNavigation.kt, SharedComponents.kt
 │   ├── theme       Color.kt, Theme.kt, Type.kt
@@ -54,6 +57,11 @@ com.secure.codereviewer
 │       ├── editor/               # screen + ViewModel
 │       ├── documentation/        # shell + one file per tab/atom
 │       ├── history/
+│       ├── favorites/
+│       ├── share/                # SharedScreen, ShareCodeDialog, ShareComponents
+│       ├── multifile/
+│       ├── topusers/
+│       ├── quiz/                 # list, create, submit, report
 │       ├── welcome/              # welcome, login, signup
 │       ├── settings/
 │       └── privacy/
@@ -426,8 +434,11 @@ app/src/test/java/com/secure/codereviewer/
 ├── ExampleUnitTest.kt
 ├── data/api/FunctionModelsTest.kt          (3 tests)
 ├── data/api/FunctionFallbackTest.kt        (8 tests)
-└── ui/screens/documentation/CallableCodeTest.kt (12 tests)
+├── data/api/OptimizeModelsTest.kt          (2 tests)
+└── ui/screens/documentation/CallableCodeTest.kt (13 tests)
 ```
+
+Total: **27 JVM tests** in 5 files. The instrumented test is still the Android Studio template.
 
 Run:
 

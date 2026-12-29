@@ -1,26 +1,34 @@
 # Android History Guide
 
-This document explains how to show analysis history in your Android app using the API.
+This note explains how the Android app loads analysis history from the API and caches the first page offline.
 
 ## Prerequisites
-- You already have a valid access token from the login endpoint.
-- Your app stores the token securely (e.g. EncryptedSharedPreferences).
+
+- A valid access token from `POST /auth/login` or `POST /auth/register`.
+- The app stores the token in `auth_prefs` (`AuthStorage`) and sends it as `Authorization: Bearer <token>`.
+- The history screen uses `HistoryViewModel`, `CodeRepository`, and `HistoryStorage`.
 
 ## Endpoint
-- Method: GET
-- URL: /analyze/history
-- Auth: Authorization: Bearer <token>
+
+- Method: `GET`
+- URL: `/analyze/history`
+- Auth: `Authorization: Bearer <token>`
 - Query params:
-  - limit: number of items (1..100), default 20
-  - offset: pagination offset, default 0
+  - `limit`: number of items (1..100), default 20
+  - `offset`: pagination offset, default 0
+
+The Android client requests 20 items per page.
 
 ## Example request (curl)
 
+```bash
 curl -X GET "http://<HOST>:<PORT>/analyze/history?limit=20&offset=0" \
   -H "Authorization: Bearer <TOKEN>"
+```
 
 ## Response shape
 
+```json
 {
   "items": [
     {
@@ -29,62 +37,72 @@ curl -X GET "http://<HOST>:<PORT>/analyze/history?limit=20&offset=0" \
       "commented_code": "...",
       "explanation": "...",
       "source": "android",
-      "created_at": "2026-05-01T10:00:00+00:00"
+      "created_at": "2026-05-01T10:00:00+00:00",
+      "optimized_code": "...",
+      "optimization_verified": true,
+      "speedup": 2.4,
+      "optimization_note": "..."
     }
   ],
   "total": 42,
   "limit": 20,
   "offset": 0
 }
+```
 
-## Kotlin example (Retrofit)
+The four optimization fields are optional on older rows; the client defaults them to `false`, `0.0`, and `null`.
 
-// Data models
+## Kotlin models (current)
 
+From `data/api/AnalyzeModels.kt`:
+
+```kotlin
 data class HistoryEntry(
-    val id: Int,
-    val input_code: String,
-    val commented_code: String,
-    val explanation: String,
-    val source: String?,
-    val created_at: String
+    @SerializedName("id") val id: Int,
+    @SerializedName("input_code") val input_code: String,
+    @SerializedName("commented_code") val commented_code: String,
+    @SerializedName("explanation") val explanation: String,
+    @SerializedName("source") val source: String?,
+    @SerializedName("created_at") val created_at: String,
+    @SerializedName("optimized_code") val optimized_code: String? = null,
+    @SerializedName("optimization_verified") val optimization_verified: Boolean? = null,
+    @SerializedName("speedup") val speedup: Double? = null,
+    @SerializedName("optimization_note") val optimization_note: String? = null
 )
 
 data class HistoryListResponse(
-    val items: List<HistoryEntry>,
-    val total: Int,
-    val limit: Int,
-    val offset: Int
+    @SerializedName("items") val items: List<HistoryEntry>,
+    @SerializedName("total") val total: Int,
+    @SerializedName("limit") val limit: Int,
+    @SerializedName("offset") val offset: Int
 )
+```
 
-// API interface
+Service method in `data/api/CodeApiService.kt`:
 
-interface ApiService {
-    @GET("/analyze/history")
-    suspend fun getHistory(
-        @Header("Authorization") bearerToken: String,
-        @Query("limit") limit: Int = 20,
-        @Query("offset") offset: Int = 0
-    ): HistoryListResponse
-}
+```kotlin
+@GET("analyze/history")
+suspend fun getHistory(
+    @Query("limit") limit: Int = 20,
+    @Query("offset") offset: Int = 0
+): Response<HistoryListResponse>
+```
 
-// Usage
+`CodeRepository.getHistory(limit, offset)` runs the call on `Dispatchers.IO`. When `offset == 0`, it saves the page to the cache with `HistoryStorage.saveHistoryCache(items, total)`.
 
-val token = "<TOKEN>"
-val response = api.getHistory(
-    bearerToken = "Bearer $token",
-    limit = 20,
-    offset = 0
-)
+## UI behaviour (current)
 
-// Render in UI
-// response.items contains the history list
-
-## UI Tips
-- Show input_code, explanation, and created_at in the list.
-- When a row is tapped, open a detail screen and show commented_code.
-- Use paging: offset += limit when user scrolls to the bottom.
+- `HistoryScreen` loads through `HistoryViewModel.loadInitial()` on composition and whenever `HistoryEvents.revision` changes (after a successful analyze/optimize).
+- The cached first page (`cacheDir/history_cache.json`) renders immediately while the network request runs.
+- Search filters rows by title or `inputCode` with `derivedStateOf`.
+- Infinite scroll loads the next page (`offset += response.items.size`) when the user is within three rows of the end. Duplicate ids are removed before display.
+- Tapping a row calls `onItemClick(item)`. `MainApp` builds `DocumentationPayload.fromHistory(...)` and opens the Documentation screen; Back returns to History via `docOriginScreen`.
+- History rows are read-only; sharing from a row opens `ShareCodeDialog`.
 
 ## Error handling
-- 401: token missing/expired -> re-login.
-- 503: model unavailable -> show retry UI.
+
+- `401`: `CodeRepository` maps it to `"Session expired. Please log in again."`; the app does not log out automatically.
+- `503` or other non-2xx: the server reason phrase is used, or a generic history error.
+- Network failure with no rows yet: the cached page is shown with `"Showing cached history (offline)"`.
+- Network failure with rows already shown: the rows stay and the error appears as a warning line above the list.
+- Timeout: `"History request timed out. Please try again."`

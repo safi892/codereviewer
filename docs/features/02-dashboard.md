@@ -1,15 +1,15 @@
 # 02 — Dashboard
 
 Home screen (`Screen.Dashboard`): greeting, Overview stat, Analyze/Editor actions,
-Library links (Favourites, Shared with me, Shared by me), Recent Session.
+Library links (Favourites, Shared with me, Shared by me, Coding Quizzes), Recent Session.
 
 ## UI + files
 
 `ui/screens/dashboard/DashboardScreen.kt` —
-`DashboardScreen(onNewAnalysis, onOpenEditor, onOpenFavorites, onOpenShared, onOpenSentShares)`.
+`DashboardScreen(onNewAnalysis, onOpenEditor, onOpenFavorites, onOpenShared, onOpenSentShares, onOpenQuizzes = {})`.
 Cards live in `ui/components/SharedComponents.kt`:
-`WelcomeCard` (394), `StatCard` (37), `ActionCard` (89), `SectionTitle` (26),
-`DashboardLinkCard` (247), `RecentActivityCard` (466).
+`WelcomeCard`, `StatCard`, `ActionCard`, `SectionTitle`,
+`DashboardLinkCard`, `RecentActivityCard`.
 
 Layout is a scrolling `Column`: Welcome → Overview → Actions → Library → Recent.
 
@@ -25,7 +25,7 @@ analysis. If you want real numbers, add a repository call and feed `StatCard`
 
 - Card chrome (shape 16dp, outline border, 40dp icon chip, padding): literals in
   `DashboardLinkCard` / `StatCard` / `ActionCard` in `SharedComponents.kt`.
-  ⚠ `DashboardLinkCard` is shared with Favourites — change there = both change.
+  ⚠ `DashboardLinkCard` is shared with Favourites and Coding Quizzes — change there = all change.
 - Icons/titles/subtitles per card: arguments at the call sites in
   `DashboardScreen.kt` (`Icons.Default.Share`, “Shared with me”, …).
 - Action card gradients: the `gradientColors = listOf(...)` arguments.
@@ -38,7 +38,8 @@ analysis. If you want real numbers, add a repository call and feed `StatCard`
 | Favourites card | `AppConfig.SHOW_FAVORITES = false` | back to `true` |
 | Shared with me + Shared by me cards | `AppConfig.SHOW_SHARES = false` | back to `true` |
 | Only “Shared by me” | wrap that `DashboardLinkCard` in its own `if (AppConfig.SHOW_SENT_SHARES)` (add the const, mirror `SHOW_SHARES`) | remove the `if` / set true |
-| Library section | both flags false (section is `if (SHOW_FAVORITES \|\| SHOW_SHARES)`) | either flag true |
+| Library section (incl. Coding Quizzes card) | both flags false (section is `if (SHOW_FAVORITES \|\| SHOW_SHARES)`) | either flag true |
+| Coding Quizzes card | delete/comment that `DashboardLinkCard` (no own flag) | restore |
 | Overview/Actions/Recent blocks | wrap the block in `if (false)` or delete it (git revert to restore) | — |
 
 All cases: rebuild + reinstall to see the change (flags are compile-time).

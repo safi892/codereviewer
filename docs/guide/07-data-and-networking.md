@@ -8,7 +8,7 @@ Everything that leaves the device goes through this layer. It is small, so it is
 UI / ViewModel
      │  suspend calls
      ▼
-Repository          CodeRepository, AuthRepository
+Repository          AuthRepository, CodeRepository, ShareRepository, QuizRepository
      │              • Dispatchers.IO
      │              • error mapping / caching
      ▼
@@ -105,7 +105,25 @@ object RetrofitClient {
 | POST | `analyze` | `AnalyzeRequest` | `AnalyzeResponse` | Explain + comment code |
 | POST | `validate-code` | `CodeValidationRequest` | `CodeValidationResponse` | Syntax check + fix |
 | POST | `optimize` | `OptimizeRequest` | `OptimizeResponse` | Recursion → loop |
+| POST | `defects` | `DefectsRequest` | `DefectsResponse` | Compiler/static defect findings |
 | GET | `analyze/history?limit&offset` | — | `HistoryListResponse` | Paginated history |
+| POST | `deduplicate` | `DeduplicateRequest` | `DeduplicateResponse` | Multi-file duplicate detection |
+| GET | `users/top?sort_by&limit` | — | `TopUsersResponse` | Leaderboard (called directly from `TopUsersScreen`) |
+| POST | `shares` | `CreateShareRequest` | `ShareItem` | Send code to another user |
+| GET | `shares/recipients?q` | — | `ShareRecipientsResponse` | People you can share with |
+| GET | `shares/stats` | — | `ShareStats` | Distinct-counterparty counts |
+| GET | `shares/inbox?limit&offset` | — | `ShareListResponse` | Shared with me |
+| GET | `shares/sent?limit&offset` | — | `ShareListResponse` | Shared by me |
+| POST | `shares/{id}/read` | — | `ShareItem` | Mark a share as read |
+| POST | `shares/{id}/return` | `ReturnShareRequest` | `ShareItem` | Send updated code back |
+| GET | `shares/{id}/history` | — | `ShareUpdateHistoryResponse` | Per-share update history |
+| DELETE | `shares/{id}` | — | `ShareActionResponse` | Delete a share |
+| POST | `quizzes` | `CreateQuizRequest` | `QuizSummary` | Create a quiz |
+| GET | `quizzes/created` | — | `QuizListResponse` | Quizzes I created |
+| GET | `quizzes/assigned` | — | `QuizListResponse` | Quizzes assigned to me |
+| GET | `quizzes/{id}` | — | `QuizDetailResponse` | Quiz + my submission |
+| POST | `quizzes/{id}/submit` | `SubmitQuizRequest` | `QuizSubmissionResult` | Submit a solution |
+| GET | `quizzes/{id}/report` | — | `QuizReportResponse` | Teacher report |
 
 All are `suspend`, so Retrofit runs them off the main thread automatically (on OkHttp’s dispatcher) — but the repositories still wrap them in `withContext(Dispatchers.IO)` for clarity and to include local-side work.
 
@@ -117,7 +135,7 @@ Retrofit can return either the parsed body `T` (throwing `HttpException` on non-
 
 ## 3. Models and JSON naming
 
-**File:** `data/api/AnalyzeModels.kt`, `data/api/AuthModels.kt`
+**Files:** `data/api/AnalyzeModels.kt`, `data/api/AuthModels.kt`, `data/api/ShareModels.kt`, `data/api/QuizModels.kt`
 
 The backend uses **snake_case**; Kotlin properties are snake_case too for the DTOs (not idiomatic Kotlin, but it keeps the mapping obvious). Where the JSON name differs, `@SerializedName` is used:
 
@@ -242,7 +260,11 @@ suspend fun analyzeCode(code: String, outputLanguage: String = "english"): Analy
 - `getHistory` special-cases 401: `"Session expired. Please log in again."`
 - `getHistory` also writes the **first page** (`offset == 0`) to the offline cache.
 
+`ShareRepository` and `QuizRepository` also use `Result<T>` and parse `{detail}`/`{message}` from the error body (like `AuthRepository`).
+
 Both are valid patterns. The inconsistency is worth knowing when adding code.
+
+**Direct API calls (exceptions to the repository rule):** `TopUsersScreen` calls `RetrofitClient.api.getTopUsers(...)` directly, and `MultiFileScreen` calls `RetrofitClient.api.deduplicate(...)` directly. `CodeRepository.getDefects` exists but returns a nullable response (`DefectsResponse?`) and is used by the editor.
 
 ### What is not handled
 
@@ -295,7 +317,7 @@ Content-Type: application/json
 ### Optimize
 
 ```json
-{ "code": "int f(int n){ return n<=1?1:n*f(n-1); }", "source": "android", "mode": "loop" }
+{ "code": "int f(int n){ return n<=1?1:n*f(n-1); }", "source": "android", "mode": "auto" }
 ```
 
 ```json

@@ -109,6 +109,8 @@ ViewModel ── viewModelScope.launch ──► Repository ── withContext(I
 
 ## 2. Endpoint map
 
+All **26** methods live in `data/api/CodeApiService.kt`.
+
 | # | Method | Path | Auth | Called from |
 |---:|---|---|---|---|
 | 1 | `POST` | `auth/register` | no | `AuthRepository.register` |
@@ -118,7 +120,25 @@ ViewModel ── viewModelScope.launch ──► Repository ── withContext(I
 | 5 | `POST` | `analyze` | yes | `CodeRepository.analyzeCode` |
 | 6 | `POST` | `validate-code` | yes | `CodeRepository.validateCode` |
 | 7 | `POST` | `optimize` | yes | `CodeRepository.optimizeCode` |
-| 8 | `GET` | `analyze/history` | yes | `CodeRepository.getHistory` |
+| 8 | `POST` | `defects` | yes | `CodeRepository.getDefects` |
+| 9 | `GET` | `analyze/history` | yes | `CodeRepository.getHistory` |
+| 10 | `POST` | `deduplicate` | yes | `RetrofitClient.api.deduplicate` directly in `MultiFileScreen` |
+| 11 | `GET` | `users/top` | yes | `RetrofitClient.api.getTopUsers` directly in `TopUsersScreen` |
+| 12 | `POST` | `shares` | yes | `ShareRepository.share` |
+| 13 | `GET` | `shares/recipients` | yes | `ShareRepository.recipients` |
+| 14 | `GET` | `shares/stats` | yes | `ShareRepository.stats` |
+| 15 | `GET` | `shares/inbox` | yes | `ShareRepository.inbox` |
+| 16 | `GET` | `shares/sent` | yes | `ShareRepository.sent` |
+| 17 | `POST` | `shares/{id}/read` | yes | `ShareRepository.markRead` |
+| 18 | `POST` | `shares/{id}/return` | yes | `ShareRepository.returnShare` |
+| 19 | `GET` | `shares/{id}/history` | yes | `ShareRepository.history` |
+| 20 | `DELETE` | `shares/{id}` | yes | `ShareRepository.delete` |
+| 21 | `POST` | `quizzes` | yes | `QuizRepository.createQuiz` |
+| 22 | `GET` | `quizzes/created` | yes | `QuizRepository.created` |
+| 23 | `GET` | `quizzes/assigned` | yes | `QuizRepository.assigned` |
+| 24 | `GET` | `quizzes/{id}` | yes | `QuizRepository.detail` |
+| 25 | `POST` | `quizzes/{id}/submit` | yes | `QuizRepository.submit` |
+| 26 | `GET` | `quizzes/{id}/report` | yes | `QuizRepository.report` |
 
 All methods return `retrofit2.Response<T>`, so the client can inspect the HTTP status instead of relying on exceptions for 4xx.
 
@@ -370,11 +390,11 @@ Request:
 data class OptimizeRequest(
     @SerializedName("code") val code: String,
     @SerializedName("source") val source: String = "android",
-    @SerializedName("mode") val mode: String = "loop"
+    @SerializedName("mode") val mode: String = "auto"
 )
 ```
 
-`mode = "loop"` means “convert recursion into an iterative loop”. There is no mode picker in the UI.
+The Android client sends `mode = "auto"`. (`mode = "loop"` makes the backend short-circuit when the code is already iterative.) There is no mode picker in the UI.
 
 Response:
 
@@ -470,6 +490,102 @@ items = merged.distinctBy { it.id }
 History is the only endpoint that writes a local cache. Only the **first page** (`offset == 0`) is cached, and only from a successful response.
 
 **Compatibility:** the four optimization fields are optional. Older history rows omit them, so the client defaults to `false` / `0.0` / `null`. They are wired into `DocumentationPayload.fromHistory`, but the Documents screen has no separate optimization tab; it only uses `optimizedCode` when present.
+
+### 4.5 `POST defects`
+
+Request: `DefectsRequest(code)`. Response:
+
+```kotlin
+data class DefectsResponse(
+    val input_code: String = "",
+    val compile_error: String? = null,
+    val findings: List<DefectFinding>? = null,
+    val tiers_run: Map<String, Boolean>? = null
+)
+
+data class DefectFinding(
+    val rule: String,
+    val line: Int,
+    val code: String = "",
+    val message: String,
+    val certain: Boolean = false,
+    val tier: Int = 0
+)
+```
+
+`CodeRepository.getDefects(code)` returns `DefectsResponse?` (null on failure, it does not throw). The editor calls it during analysis and before optimize.
+
+### 4.6 `POST deduplicate`
+
+Request: `DeduplicateRequest(files = List<CodeFileItem(name, content)>)`. Response:
+
+```kotlin
+data class DeduplicateResponse(
+    val duplicates: List<DuplicateFinding> = emptyList(),
+    val deduplicated_files: List<CodeFileItem> = emptyList(),
+    val total_duplicates: Int = 0
+)
+
+data class DuplicateFinding(
+    val file: String = "",
+    val start_line: Int = 0,
+    val end_line: Int = 0,
+    val duplicate_of_file: String = "",
+    val duplicate_of_line: Int = 0,
+    val snippet: String = ""
+)
+```
+
+`MultiFileScreen` calls this endpoint directly (not through a repository).
+
+### 4.7 `GET users/top`
+
+Query: `sort_by` (default `total`), `limit` (default 10). `TopUsersScreen` uses `limit = 20`.
+
+Response: `TopUsersResponse(sort_by, users = List<TopUserItem>)` where each item has
+`id`, `name`, `analyze_count`, `optimize_count`, `total_count`.
+
+---
+
+## 4A. Sharing endpoints
+
+DTOs: `data/api/ShareModels.kt`. Wrapper: `ShareRepository` (`Result<T>`, parses
+`detail` / `message` from the error body). Shares are **not cached offline**.
+
+| Method | Path | Request / query | Response |
+|---|---|---|---|
+| `POST` | `shares` | `CreateShareRequest(recipient_id, title, language, code, note?, explanation?, commented_code?)` | `ShareItem` |
+| `GET` | `shares/recipients` | `q` (optional search) | `ShareRecipientsResponse(recipients)` |
+| `GET` | `shares/stats` | — | `ShareStats` (counts + `received_from` / `sent_to` lists) |
+| `GET` | `shares/inbox` | `limit` (default 20, UI uses 50), `offset` | `ShareListResponse(items, total, limit, offset)` |
+| `GET` | `shares/sent` | `limit`, `offset` | `ShareListResponse` |
+| `POST` | `shares/{id}/read` | — | `ShareItem` |
+| `POST` | `shares/{id}/return` | `ReturnShareRequest(code, note?, explanation?, commented_code?)` | `ShareItem` |
+| `GET` | `shares/{id}/history` | — | `ShareUpdateHistoryResponse(share_id, updates)` |
+| `DELETE` | `shares/{id}` | — | `ShareActionResponse(message)` |
+
+`ShareItem` sends ids and names only, never emails. It carries read/return fields:
+`read_at`, `parent_share_id`, `parent_title`, `returned_at`, `returned_by_name`.
+
+For service rules and the update/history flow, see [SHARING.md](../SHARING.md) and
+[SHARE_UPDATES_AND_HISTORY.md](../SHARE_UPDATES_AND_HISTORY.md).
+
+## 4B. Quiz endpoints
+
+DTOs: `data/api/QuizModels.kt`. Wrapper: `QuizRepository`. Full contract:
+[features/08-quizzes.md](../features/08-quizzes.md).
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| `POST` | `quizzes` | `CreateQuizRequest(title, description, required_rules, student_ids, allow_resubmit)` | `QuizSummary` |
+| `GET` | `quizzes/created` | — | `QuizListResponse(items)` |
+| `GET` | `quizzes/assigned` | — | `QuizListResponse(items)` |
+| `GET` | `quizzes/{id}` | — | `QuizDetailResponse(quiz, my_submission)` |
+| `POST` | `quizzes/{id}/submit` | `SubmitQuizRequest(file_name, code)` | `QuizSubmissionResult` |
+| `GET` | `quizzes/{id}/report` | — | `QuizReportResponse` (counts, `submissions`, `pending_students`) |
+
+Rule ids are a closed set: `recursion, no_loops, linked_list, bst, array, vector,
+stack, queue, map`.
 
 ---
 
@@ -598,7 +714,7 @@ curl -X POST http://192.168.31.207:8000/validate-code \
 curl -X POST http://192.168.31.207:8000/optimize \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"code":"int f(int n){return n<2?1:n*f(n-1);}","source":"android","mode":"loop"}'
+  -d '{"code":"int f(int n){return n<2?1:n*f(n-1);}","source":"android","mode":"auto"}'
 
 # History
 curl "http://192.168.31.207:8000/analyze/history?limit=20&offset=0" \
@@ -658,7 +774,7 @@ Checklist:
    - turns non-2xx into a readable message;
    - maps `SocketTimeoutException` to a specific timeout message;
    - rethrows `CancellationException`.
-5. Expose state from a ViewModel, never call Retrofit from a composable.
+5. Expose state from a ViewModel or repository call, not Retrofit directly from a composable. (Current exceptions: `TopUsersScreen` and `MultiFileScreen` call Retrofit directly.)
 6. Add loading / empty / error / content UI.
 7. Test with the backend **off** as well as on.
 8. Update this chapter’s endpoint map.

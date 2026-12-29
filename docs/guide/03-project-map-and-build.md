@@ -27,8 +27,8 @@ codeReviewer/
 │       │   │   ├── ui/             ← Compose screens, components, theme
 │       │   │   └── util/           ← editor setup helpers
 │       │   └── res/                ← icons, strings, XML themes, backup rules
-│       ├── test/                   ← JVM unit tests (template only)
-│       └── androidTest/            ← on-device instrumented tests (template only)
+│       ├── test/                   ← JVM unit tests (5 files, 27 tests)
+│       └── androidTest/            ← on-device instrumented test (template only)
 ├── docs/                           ← documentation (this guide lives in docs/guide)
 ├── gradle/
 │   ├── libs.versions.toml          ← version catalog: dependency versions in one place
@@ -45,11 +45,12 @@ codeReviewer/
 
 | Package | Responsibility | Key files |
 |---|---|---|
-| *(root)* | App entry point | `MainActivity.kt` |
-| `data/api` | HTTP interface, request/response models, client setup | `CodeApiService.kt`, `RetrofitClient.kt`, `AnalyzeModels.kt`, `AuthModels.kt` |
-| `data/repository` | Business-level API wrappers, error handling, caching | `AuthRepository.kt`, `CodeRepository.kt` |
-| `data/local` | Device storage | `AuthStorage.kt`, `HistoryStorage.kt` |
-| `ui/screens` | One package per screen; screen-level ViewModels | `MainApp.kt`, `editor/`, `history/`, `documentation/`, `codeinput/`, `dashboard/`, `settings/`, `privacy/`, `welcome/` |
+| *(root)* | App entry point, build flags | `MainActivity.kt`, `AppConfig.kt` |
+| `data` | Shared history events | `HistoryEvents.kt` |
+| `data/api` | HTTP interface, request/response models, client setup | `CodeApiService.kt`, `RetrofitClient.kt`, `AnalyzeModels.kt`, `AuthModels.kt`, `ShareModels.kt`, `QuizModels.kt`, `FunctionFallback.kt` |
+| `data/repository` | Business-level API wrappers, error handling, caching | `AuthRepository.kt`, `CodeRepository.kt`, `ShareRepository.kt`, `QuizRepository.kt` |
+| `data/local` | Device storage | `AuthStorage.kt`, `HistoryStorage.kt`, `FavoritesDbHelper.kt` |
+| `ui/screens` | One package per screen; screen-level ViewModels | `MainApp.kt`, `dashboard/`, `history/`, `editor/`, `documentation/`, `codeinput/`, `favorites/`, `share/`, `multifile/`, `topusers/`, `quiz/`, `settings/`, `privacy/`, `welcome/` |
 | `ui/components` | Reusable UI pieces | `SharedComponents.kt`, `AppBottomNavigation.kt` |
 | `ui/theme` | Design tokens | `Color.kt`, `Type.kt`, `Theme.kt` |
 | `util` | Non-UI helpers | `EditorSetup.kt` |
@@ -181,7 +182,7 @@ Versions live in `gradle/libs.versions.toml` (the “version catalog”). `app/b
 | `kotlinx-coroutines-android` | Coroutines on Android (`Dispatchers.Main`) |
 | `retrofit2:retrofit` + `converter-gson` | HTTP client + JSON conversion |
 | `okhttp3:logging-interceptor` | Pretty network logs in debug builds |
-| `junit`, espresso, compose-ui-test | Test scaffolding (unused beyond templates) |
+| `junit`, espresso, compose-ui-test | Test scaffolding (JVM unit tests use `junit`; the instrumented test is a template) |
 
 **Beginner note:** `implementation` dependencies are compiled into the app. `testImplementation` and `androidTestImplementation` are only available to tests. `debugImplementation` only in debug builds (e.g. Compose tooling).
 

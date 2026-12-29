@@ -58,10 +58,10 @@ If `api.base.url` is missing, the build falls back to `http://10.0.2.2:8000/`.
 
 ### Step 3 — Start the backend
 
-From the backend project (not this repo), follow [../SETUP.md](../SETUP.md), usually:
+From the backend project (not this repo), follow [../SETUP.md](../SETUP.md). On macOS/Linux, start the model server and then the API:
 
 ```bash
-./setup.sh
+./run_model_server.sh --bg
 ./runserver.sh start
 ```
 
@@ -103,7 +103,7 @@ adb shell am start -n com.secure.codereviewer/.MainActivity
 | `./gradlew :app:assembleDebug` | Debug APK in `app/build/outputs/apk/debug/` |
 | `./gradlew :app:installDebug` | Build + install on the connected device |
 | `./gradlew :app:assembleRelease` | Unsigned release APK (minify is off) |
-| `./gradlew :app:testDebugUnitTest` | JVM tests (only the template test exists) |
+| `./gradlew :app:testDebugUnitTest` | JVM tests (5 files, 27 tests) |
 | `./gradlew :app:connectedDebugAndroidTest` | Instrumented tests on a device |
 | `./gradlew :app:lint` | Android Lint report |
 | `./gradlew :app:clean` | Delete build outputs |
@@ -229,12 +229,18 @@ Before distributing:
 
 ## 8. Tests
 
-The project contains only the two Android Studio templates:
+The project has **5 JVM test files (27 tests)** plus one instrumented template:
 
-- `app/src/test/.../ExampleUnitTest.kt`
-- `app/src/androidTest/.../ExampleInstrumentedTest.kt`
+| Test file | `@Test` count | Covers |
+|---|---:|---|
+| `ExampleUnitTest.kt` | 1 | template `2 + 2 == 4` |
+| `data/api/FunctionModelsTest.kt` | 3 | function/model helpers |
+| `data/api/FunctionFallbackTest.kt` | 8 | rebuilding functions from commented code |
+| `data/api/OptimizeModelsTest.kt` | 2 | optimization model helpers |
+| `ui/screens/documentation/CallableCodeTest.kt` | 13 | callable function-name detection |
+| `androidTest/.../ExampleInstrumentedTest.kt` | — | template package-name check |
 
-There are **no meaningful tests**. Good first targets:
+Still untested: ViewModels, repositories and most screens. Good next targets:
 
 | Target | Why | How |
 |---|---|---|

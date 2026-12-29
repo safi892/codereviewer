@@ -321,7 +321,7 @@ OptionDropdown(
 )
 ```
 
-Then pass `outputLanguage` into the analyze request. This is a small, high-value feature: the backend already accepts `roman_urdu`, but the UI never exposes it.
+Then pass `outputLanguage` into the analyze request. The backend and `EditorViewModel.selectedOutputLanguage` already accept `roman_urdu`; the picker exists in `EditorScreen` but is hidden behind `enableRomanUrdu = false`, so it is not visible in the current build.
 
 **Never** display the raw API value to users, and never send the human label to the API.
 

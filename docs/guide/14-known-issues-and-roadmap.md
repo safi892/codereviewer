@@ -2,7 +2,7 @@
 
 [← Previous: End-to-end walkthroughs](13-end-to-end-walkthroughs.md) · [Index](../README.md) · [Next: Glossary →](15-glossary.md)
 
-This chapter is an honest review of the code as it exists at commit `02f416e`. Nothing here is hypothetical: each item was verified in the source. Use it as a backlog, a code-review checklist, or a set of beginner exercises.
+This chapter is an honest review of the code as it exists at the current working tree (based on commit `e8dada9`). Nothing here is hypothetical: each item was verified in the source. Use it as a backlog, a code-review checklist, or a set of beginner exercises.
 
 Severity: **P0** = fix before any real user data, **P1** = broken/confusing core UX, **P2** = polish/maintainability, **P3** = nice to have.
 
@@ -33,14 +33,12 @@ Severity: **P0** = fix before any real user data, **P1** = broken/confusing core
 | U4 | “Run AI Scan” does not run AI | `CodeInputScreen.onAnalyze` only navigates | Misleading label; users expect analysis to start | Rename to “Open in Editor”, or trigger analyze on arrival | P1 |
 | U5 | Syntax validation failures are silent | `EditorViewModel.validate` catch block | No feedback when the server is unreachable; looks like “no issues” | Show a subtle “validation unavailable” state | P2 |
 | U6 | File open failure is silent; save failure ignored | `EditorViewModel.loadFile` logs only; `MainApp.onFileSaved = { _ -> }` | User thinks a file saved when it did not | Toasts/snackbars for both paths | P1 |
-| U7 | Offline history shows no warning when rows exist | `HistoryViewModel.fetch` + `HistoryScreen` only renders error when empty | User reads stale data believing it is current | Persistent banner when `errorMessage != null` | P2 |
 | U8 | Analyze is enabled on a fresh editor | `DEFAULT_SNIPPET` is inserted and synced in `AndroidView.factory` | User can analyze the sample without typing | Don’t sync the default snippet into the VM, or start empty | P2 |
 | U9 | Hard-coded dashboard metric “1,284” | `DashboardScreen` | Fake data erodes trust | Use `GET /analyze/history` → `total`, or remove the card | P2 |
 | U10 | Every history row says “Verified” | `HistoryScreen` | Badge is meaningless | Use a real field or remove it | P2 |
 | U11 | Version strings disagree | Gradle `1.0`; Welcome/Settings say `2.4.0` | Confusing build identification | Read `BuildConfig.VERSION_NAME` everywhere | P2 |
 | U12 | Results bottom sheet is unreachable | `showResultsSheet` set only when `onOpenDocumentation == null`; `MainApp` always passes it | ~300 lines of unused UI | Delete it or expose it intentionally | P2 |
 | U13 | “Get Started” goes to Login, not Signup | `WelcomeScreen` wiring | Extra step for new users | Add a “Create account” action or route to Signup | P2 |
-| U14 | Historical prices/explanation of optimize-only path duplicates code | Optimize button passes `opt.code` twice | Toggle hidden; harmless but confusing | Pass `null` for commented code when not available | P3 |
 
 ---
 
@@ -65,10 +63,10 @@ Dead code is not just untidy: it misleads readers into thinking features exist. 
 
 | # | Issue | Impact | Suggested direction | Severity |
 |---|---|---|---|---|
-| A1 | No DI; repositories are constructed with `CodeRepository()` inside ViewModels and `AuthRepository()` inside screens | Untestable, hard to swap fakes | Constructor injection + a simple manual container (or Hilt) | P2 |
+| A1 | No DI; repositories are constructed inline (`CodeRepository()` in ViewModels, `AuthRepository()` / `ShareRepository()` / `QuizRepository()` in screens) | Untestable, hard to swap fakes | Constructor injection + a simple manual container (or Hilt) | P2 |
 | A2 | No Navigation library; hand-written `enum` + shared `remember` vars | System back broken, no arguments, rotation loss, hard to add deep links | Navigation-Compose with typed routes/arguments | P1 |
 | A3 | Activity-scoped ViewModels because there is no Nav graph | Editor/History state lives for the whole session; memory grows | Navigation scopes VMs to destinations automatically | P2 |
-| A4 | No real tests | Regressions are invisible | Start with pure functions (`validateSignup`) and ViewModels + fakes | P2 |
+| A4 | Limited tests | 5 JVM test files (27 tests) cover parsing/fallback/callables; no ViewModel/repository UI tests | Add tests for `validateSignup` and ViewModels + fakes | P2 |
 | A5 | All UI strings hard-coded in Kotlin | No localization; copy changes require recompiling | Move to `strings.xml` | P2 |
 | A6 | Mixed error strategies (`Result` vs exceptions) | Inconsistent call sites | Standardise on `Result` or sealed error types | P2 |
 | A7 | `CodeRepository` loses server error messages | Users see “Bad Request” | Parse `errorBody()` like `AuthRepository.errorMessage` | P2 |
@@ -105,8 +103,7 @@ Dead code is not just untidy: it misleads readers into thinking features exist. 
 
 1. Delete D1–D4 (dead code), extract the copy button (D5).
 2. Use real data for the dashboard/status badges and version (U9–U11).
-3. Show the offline-history banner (U7).
-4. Align documentation with reality.
+3. Keep documentation aligned with reality.
 
 ### Phase 4 — Grow safely
 

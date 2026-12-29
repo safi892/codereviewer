@@ -1,9 +1,10 @@
 # CppLens Documentation
 
-This folder holds two kinds of documentation:
+This folder holds three kinds of documentation:
 
-1. **Reference notes** (`docs/*.md`) — short specs for the backend API, auth and setup.
-2. **The beginner guide** (`docs/guide/`) — a long, beginner-friendly explanation of how the Android app actually works, written from the source code in this repository.
+1. **Reference notes** (`docs/*.md`) — short specs for the backend API, auth, sharing and setup.
+2. **Functionality guides** (`docs/features/`) — one page per feature: screens, data, restyle, hide/unhide, reuse.
+3. **The beginner guide** (`docs/guide/`) — a long, beginner-friendly explanation of how the Android app actually works, written from the source code in this repository.
 
 If you are new to Android, Kotlin or this project, **start with the guide** and read it in order. Each chapter builds on the previous one and links to the next.
 
@@ -25,7 +26,7 @@ If you are new to Android, Kotlin or this project, **start with the guide** and 
 | 10 | [State, coroutines & performance](guide/10-state-and-concurrency.md) | Who owns which state, threads, debounce, cancellation |
 | 11 | [Theme & UI components](guide/11-theme-and-components.md) | Colors, typography, reusable cards, layout patterns |
 | 12 | [Build, run & debug](guide/12-run-and-debug.md) | First run checklist and a troubleshooting table |
-| 13 | [End-to-end walkthroughs](guide/13-end-to-end-walkthroughs.md) | Numbered traces of the 6 main user journeys |
+| 13 | [End-to-end walkthroughs](guide/13-end-to-end-walkthroughs.md) | Numbered traces of the main user journeys (A–I) |
 | 14 | [Known issues & roadmap](guide/14-known-issues-and-roadmap.md) | Bugs, dead code, security gaps and suggested fixes |
 | 15 | [Glossary](guide/15-glossary.md) | Every term used in the guide, in plain English |
 | 16 | [File-by-file code map](guide/16-code-map.md) | “I want to change X — which file do I open?” |
@@ -80,10 +81,12 @@ Chapters 21–24 are reference manuals rather than a linear story. Use them when
 | [ANDROID.md](ANDROID.md) | Minimal integration notes for the analyze/register/login flows |
 | [ANDROID_HISTORY.md](ANDROID_HISTORY.md) | History endpoint contract and pagination |
 | [SHARING.md](SHARING.md) | Code sharing between users end to end: table, API, service rules, Android screens, tests |
-| [features/](features/README.md) | Per-functionality UI + data guides: where each feature shows, how to restyle it, hide/unhide it, and reuse it on other screens |
 | [SHARING_UI.md](SHARING_UI.md) | Sharing screens: where they show, restyling, hide/unhide switches |
+| [SHARE_UPDATES_AND_HISTORY.md](SHARE_UPDATES_AND_HISTORY.md) | Returning updated code and the per-share update history |
+| [QUIZZES.md](QUIZZES.md) | Coding quizzes: endpoints, rules, tables, known limits |
+| [features/](features/README.md) | Per-functionality UI + data guides: where each feature shows, how to restyle it, hide/unhide it, and reuse it on other screens (includes [08-quizzes.md](features/08-quizzes.md)) |
 | [CALLABLE_CODE.md](CALLABLE_CODE.md) | How function names in the code block become tappable, and how to link definitions again |
-| [SETUP.md](SETUP.md) | How the Python backend is installed and started |
+| [SETUP.md](SETUP.md) | Android app build setup and how to start the separate Python backend |
 | [PERFORMANCE.md](PERFORMANCE.md) | Detailed notes on the performance fixes already applied |
 
 > **Important:** the Python backend is **not** in this repository. This repo contains only the Android client. The backend lives at the URL configured in `local.properties` (`api.base.url`).
@@ -101,4 +104,4 @@ Chapters 21–24 are reference manuals rather than a linear story. Use them when
 
 ---
 
-*Generated from the source at commit `667774f` (branch `main`), with later uncommitted work on the per-function reader and splash title.*
+*Generated from the source at commit `e8dada9` (branch `main`), with uncommitted work on the per-function reader, splash title, sharing updates/history, favourites, coding quizzes and documentation.*

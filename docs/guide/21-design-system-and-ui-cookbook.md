@@ -166,7 +166,7 @@ Rules that matter:
 - Always wrap the text in `horizontalScroll`; long lines must not be soft-wrapped or indentation becomes meaningless.
 - 12–12.5 sp with 19–20 sp line height is the established range. Pick one and stay consistent inside a screen.
 
-**Gotcha:** the Documentation code tabs use `CppThemeSurfaceMuted` (light), while the History inspection sheet uses `CppThemeEditorDark`. Both are intentional today, but a new code surface should ask “documentation style or IDE style?” before choosing.
+**Gotcha:** the live Documentation code tabs use `CppThemeSurfaceMuted` (light). The old `HistoryInspectionSheet` (dead code, never called) used `CppThemeEditorDark`. A new code surface should ask “documentation style or IDE style?” before choosing.
 
 ---
 
@@ -292,6 +292,22 @@ fun UploadCard(onBrowse: () -> Unit)
 
 Upload prompt with a “Browse Files” button and a decorative file tile. It owns no state; the caller supplies the file-picker action.
 
+#### `DashboardLinkCard`
+
+```kotlin
+@Composable
+fun DashboardLinkCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBackground: Color,
+    onClick: () -> Unit
+)
+```
+
+Quiet full-width entry row (16 dp radius, 40 dp icon chip). Used by Dashboard Library cards (Favourites, Shared with me/by me, Coding Quizzes).
+
 #### `AnalysisHistoryItem`
 
 ```kotlin
@@ -301,7 +317,8 @@ fun AnalysisHistoryItem(
     date: String,
     status: String,
     statusColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onShare: (() -> Unit)? = null
 )
 ```
 
@@ -334,8 +351,9 @@ These are `internal` to the documentation package but reused across its tabs.
 | `DocCopyButton(text, label)` | `DocumentationCommon.kt` | Copy to clipboard + toast |
 | `DiffLine(row)` | `DocumentationCommon.kt` | One unified-diff line with `+`/`−` marker |
 | `CallableHint(visible, hasFunctions)` | `DocumentationCommon.kt` | Explains that underlined calls are tappable |
-| `FunctionBadge(text, bg, fg)` | `FunctionDetailView.kt` | Small status pill inside a function |
-| `FunctionSectionTitle(title, trailing)` | `FunctionDetailView.kt` | Section header with an optional action |
+| `FunctionBadge(text, background, foreground)` (private) | `FunctionDetailView.kt` | Small status pill inside a function |
+| `FunctionSectionTitle(title, …)` (private) | `FunctionDetailView.kt` | Section header with an optional action |
+| `FunctionDetailView(...)` | `FunctionDetailView.kt` | Full page for one function |
 
 The diff row is a good example of **shape + colour + text** encoding, so colour is never the only signal:
 
@@ -545,11 +563,11 @@ Two patterns exist for a reason.
 
 ### Fixed tabs
 
-`TabRow` divides the width equally. Use it when there are **2–3 short labels** (History inspection sheet: Explanation / Commented Code / Raw Source).
+`TabRow` divides the width equally. Use it when there are **2–3 short labels** (Quiz list: Assigned / Created; Editor results sheet tabs). The old History inspection sheet (dead code) also used `TabRow`.
 
 ### Scrollable tabs
 
-`ScrollableTabRow` gives each label its intrinsic width. Use it when labels are longer or there are four or more (Documentation: Overview / Explanation / Code / Functions).
+`ScrollableTabRow` gives each label its intrinsic width. Use it when labels are longer or there are four or more (Documentation: Overview / Explanation / Code now; the Functions tab is implemented but hidden by `SHOW_FUNCTIONS_TAB = false`, which would make four).
 
 ```kotlin
 ScrollableTabRow(
@@ -589,7 +607,7 @@ ScrollableTabRow(
 
 ## 9. Bottom sheet pattern
 
-Results and inspection sheets follow the same shape:
+Live bottom sheets: the Editor results sheet (`ResultsInspectionSheet`), the call popup (`FunctionDetailSheet`), and the share history dialog (`ShareHistoryDialog`). The old `HistoryInspectionSheet` is dead code. They follow the same shape:
 
 ```kotlin
 ModalBottomSheet(onDismissRequest = onClose) {
@@ -666,7 +684,7 @@ Known gaps and their fixes:
 | Fixed 110/150 dp cards | Dashboard | `heightIn(min = ...)` so text can grow |
 | `Toast` for analysis errors | Editor | Move to a persistent inline banner for screen-reader users |
 | No `semantics` grouping | History rows | Wrap row in `Modifier.semantics(mergeDescendants = true)` |
-| Two identical “Get Started”/“Login” paths | Welcome | Consider a single primary action |
+| Unused `onLoginClick` callback | Welcome | Remove the parameter or add a visible secondary Login action |
 
 **Beginner note:** TalkBack reads a `Text` inside a clickable `Surface` as one node only if you merge semantics. Otherwise it may announce the title and the subtitle as separate, unlabelled items.
 
@@ -716,7 +734,7 @@ Test checklist:
 2. **Extract a component.** History’s empty state and the Functions empty state are similar. Extract `EmptyStateCard(title, message, actionLabel, onAction)` into `ui/components/`.
 3. **Fix contrast.** Replace every `CppThemeTextTertiary` used for meaningful text, then list which ones you deliberately kept.
 4. **Make History rows accessible.** Merge row semantics and give the status pill a content description such as “Verified”.
-5. **Replace a fixed tab row.** Convert the History sheet’s three tabs to `ScrollableTabRow` and confirm “Commented Code” no longer truncates at 200% font scale.
+5. **Replace a fixed tab row.** Convert the Editor results sheet’s tabs to `ScrollableTabRow` and confirm labels do not truncate at 200% font scale.
 
 ---
 

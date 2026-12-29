@@ -12,7 +12,7 @@ A guided tour of every screen: what the user sees, what state it owns, and what 
 **Shown when:** the app starts (and after rotation, because navigation is not saveable).
 
 - Full-screen vertical gradient in the brand blue.
-- A circular code icon, the word **CppLens**, and the tagline “Intelligent Code Analysis”.
+- A circular code icon, the title **Automatic Code Reviewer**, and the tagline “Intelligent Code Analysis”.
 - No interaction. `CodeReviewerApp` waits 1.2 s, checks `AuthStorage.isLoggedIn()`, and moves on.
 
 **Why it exists:** brand moment + a place to hide the first disk read. The delay is artificial; removing it is one of the suggested improvements.
@@ -45,11 +45,10 @@ A guided tour of every screen: what the user sees, what state it owns, and what 
 | Input | Output |
 |---|---|
 | “Get Started” | `onStart()` → Login |
-| “Login” (the same destination) | `onLoginClick()` → Login |
 
 Notes:
 
-- Both callbacks go to **Login**, not Signup. There is no direct “create account” link here; Signup is reached from Login.
+- The only visible button goes to **Login**, not Signup. There is no direct “create account” link here; Signup is reached from Login. `WelcomeScreen` still accepts an `onLoginClick` parameter (and `MainApp` passes a Login callback), but no UI element calls it.
 - The ☰ and profile icons have empty click handlers — decorative placeholders.
 - The version text “2.4.0” is hard-coded and disagrees with `versionName = "1.0"` in Gradle.
 
@@ -112,6 +111,9 @@ The home tab. A vertically scrolling column of reusable cards:
 | Overview | `StatCard(title = "Analyses", value = "1,284")` | **Hard-coded number** |
 | Actions | `ActionCard` “Analyze” | → Code Input |
 | | `ActionCard` “Editor” | → Editor |
+| Library | `DashboardLinkCard` “Favourites” (when `SHOW_FAVORITES`) | → Favorites |
+| | `DashboardLinkCard` “Shared with me” / “Shared by me” (when `SHOW_SHARES`) | → Shared / SentShares |
+| | `DashboardLinkCard` “Coding Quizzes” | → Quizzes (inside the Library block, so it is also hidden when both flags are false) |
 | Recent Session | `RecentActivityCard(onClick = onOpenEditor)` | → Editor |
 
 Observations:
@@ -188,7 +190,7 @@ Uses `rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument())`
 
 The core screen. Contains:
 
-- Top bar: filename + Saved/Unsaved dot, and four labelled actions (New, Open, Save, Save As).
+- Top bar: filename + Saved/Unsaved dot, labelled actions **New**, **Open**, **Save**, **Multi**, **Star**, and a **More** menu (Share code, Save As, and Send back while returning a share).
 - A thin **syntax validation bar** that appears while validating, when there is a message, or when a fix is available.
 - The **Sora** code editor filling the middle.
 - A bottom action bar with **Optimize** and **Analyze Code**.
@@ -204,8 +206,8 @@ Full explanation: [chapter 06](06-the-editor.md).
 
 The results reader, reached after Analyze/Optimize or by tapping a History row.
 
-**Top bar:** back arrow, “Code Documentation”, filename, “copy full report”, “edit in IDE”.
-**Tabs:** Overview · Explanation · Code.
+**Top bar:** back arrow, “Code Documentation”, filename, **share** icon (opens `ShareCodeDialog`), “copy full report”, “edit in IDE”.
+**Tabs:** Overview · Explanation · Code. The Functions tab is implemented but hidden (`SHOW_FUNCTIONS_TAB = false`). Tappable function names are on (`SHOW_CALLABLE_CALLS = true`).
 
 | Tab | Content |
 |---|---|
@@ -216,9 +218,9 @@ The results reader, reached after Analyze/Optimize or by tapping a History row.
 - `activeCode` is computed from `isViewingCommented`, `optimizedCode` and `commentedCode`. If an optimized version exists, it is shown by default.
 - Bottom sticky button **Open in Code Editor** passes `activeCode` back to the Editor.
 - “Copy full report” builds a header (`// FILE: ...`), wraps the explanation in `/* ... */`, then appends the code.
-- Back returns to `docOriginScreen` (Editor or History).
+- Back returns to `docOriginScreen` (Editor, History, Shared or SentShares).
 
-Full explanation: [chapter 09](09-history-and-offline-cache.md) covers shared cache mechanics; result composition is described in [chapter 06](06-the-editor.md#results-and-documentation).
+Full explanation: [chapter 09](09-history-and-offline-cache.md) covers shared cache mechanics; result composition is described in [chapter 06](06-the-editor.md#9-results-sheet-vs-documentation).
 
 ---
 
@@ -249,6 +251,7 @@ Full explanation: [chapter 09](09-history-and-offline-cache.md).
 | General | Appearance | empty `onClick` |
 | | Notifications toggle | local `rememberSaveable` only — not persisted, does nothing |
 | Editor Configuration | C++ Preferences | empty `onClick` |
+| Code Sharing | received/sent stats + people lists (`SharingPeopleLists.kt`) | loads `ShareRepository().stats()` |
 | About | App Version | displays hard-coded “2.4.0 (Enterprise Build)” |
 | | Privacy Policy | opens the policy screen |
 | Logout | full-width red button | calls repository logout, shows spinner, then Welcome |
@@ -267,7 +270,43 @@ There is a commented-out “Effective date” line — a hint that the text is p
 
 ---
 
-## 12. Screen-by-screen dependency cheat sheet
+## 11A. Favourites, Shares, MultiFile, TopUsers
+
+| Screen | Files | What it shows |
+|---|---|---|
+| Favourites | `ui/screens/favorites/FavoritesScreen.kt` | Saved code from local SQLite (`FavoritesDbHelper`); open in editor; delete |
+| Shared with me / Shared by me | `ui/screens/share/SharedScreen.kt` | `SharedScreen(sent = …)`; stats header, share cards, open read-only in Documentation, edit and send back |
+| Multi-file dedupe | `ui/screens/multifile/MultiFileScreen.kt` | Add several C++ files, call `POST deduplicate`, show duplicates and cleaned files |
+| Top users | `ui/screens/topusers/TopUsersScreen.kt` | Leaderboard from `GET users/top` with sort parameter. Has a route but **no live entry point** in the UI |
+
+## 12. Coding Quizzes
+
+**File (list):** `ui/screens/quiz/QuizListScreen.kt` — the entry point. Two in-screen tabs
+(Assigned / Created), a floating "Create Quiz" button, refresh action. Tapping an
+assigned quiz opens `Screen.QuizSubmit`; tapping a created one opens `Screen.QuizReport`.
+
+**File (create):** `ui/screens/quiz/CreateQuizScreen.kt` — title/description, required-rule
+chips (`linked_list`, `bst`, `recursion`, `no_loops`, `array`, `vector`, `stack`,
+`queue`, `map`), allow-resubmit toggle, and a student picker. The student picker reuses
+`ShareRepository.recipients("")` (the sharing directory) to list accounts — there is no
+separate users endpoint.
+
+**File (submit):** `ui/screens/quiz/QuizSubmitScreen.kt` — shows the quiz plus the
+submission status; file picker (SAF) to choose a `.cpp`, shows compile result, rule-by-rule
+pass/fail details, and the current attempt count.
+
+**File (report):** `ui/screens/quiz/QuizReportScreen.kt` — teacher-only; overall
+counts (assigned/submitted/pending/compiled/passing/duplicate) plus one card per student
+with their code, rules, duplicate matches, and submission timestamp.
+
+Routes in `MainApp.kt`: `Screen.Quizzes` → `QuizListScreen`, `Screen.CreateQuiz` →
+`CreateQuizScreen`, `Screen.QuizSubmit` → `QuizSubmitScreen(quizId = activeQuizId)`,
+`Screen.QuizReport` → `QuizReportScreen(quizId = activeQuizId)`. Navigation is driven by
+plain `remember` state (`activeQuizId`) — no ViewModel — so it is lost on rotation.
+
+---
+
+## 13. Screen-by-screen dependency cheat sheet
 
 | Screen | ViewModel | Repository | Local storage | Network |
 |---|---|---|---|---|
@@ -277,11 +316,19 @@ There is a commented-out “Effective date” line — a hint that the text is p
 | Signup | — | AuthRepository | AuthStorage | `/auth/register` |
 | Dashboard | — | — | — | — |
 | Code Input | — | — | SAF only | — |
-| Editor | EditorViewModel | CodeRepository | SAF + HistoryStorage? (no) | `/analyze`, `/optimize`, `/validate-code` |
-| Documentation | — | — | — | — |
+| Editor | EditorViewModel | CodeRepository, ShareRepository (share/send back) | SAF + FavoritesDbHelper (star) | `/analyze`, `/optimize`, `/validate-code`, `/defects`; share dialog → `/shares`, `/shares/recipients`; send back → `/shares/{id}/return` |
+| Documentation | — | — | — | — (Share dialog calls `ShareRepository` → `/shares`, `/shares/recipients`) |
+| Favourites | — | — | FavoritesDbHelper (SQLite) | — |
+| Shared / SentShares | — | ShareRepository | — | `/shares/inbox`, `/shares/sent`, `/shares/stats`, `/shares/{id}/read`, `DELETE /shares/{id}`, `/shares/{id}/history` |
+| MultiFile | — | — (direct Retrofit) | SAF | `/deduplicate` |
+| TopUsers | — | — (direct Retrofit) | — | `/users/top` |
 | History | HistoryViewModel | CodeRepository | HistoryStorage (cache) | `/analyze/history` |
-| Settings | — | AuthRepository | AuthStorage | `/auth/logout` |
+| Settings | — | AuthRepository, ShareRepository | AuthStorage | `/auth/logout`, `/shares/stats` |
 | Privacy | — | — | — | — |
+| Quizzes (list) | — | QuizRepository | — | `/quizzes/assigned`, `/quizzes/created` |
+| Create Quiz | — | QuizRepository, ShareRepository (picker) | — | `/quizzes`, `/shares/recipients` |
+| Quiz Submit | — | QuizRepository | SAF | `/quizzes/{id}`, `/quizzes/{id}/submit` |
+| Quiz Report | — | QuizRepository | — | `/quizzes/{id}/report`, `/quizzes/{id}/report/{studentId}/history` |
 
 **Reading tip:** any screen without a ViewModel keeps its state with `remember`, which is lost when the screen is disposed or the device rotates. Only Editor and History have durable screen state.
 
