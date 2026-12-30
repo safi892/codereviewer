@@ -14,6 +14,7 @@ class AuthRepository {
     suspend fun register(
         name: String,
         email: String,
+        // phone: String,                       // <-- ADD
         password: String,
         confirmPassword: String
     ): Result<AuthData> = withContext(Dispatchers.IO) {
@@ -21,6 +22,7 @@ class AuthRepository {
             val request = RegisterRequest(
                 name = name,
                 email = email,
+                // phone = phone,              // <-- ADD
                 password = password,
                 confirmPassword = confirmPassword
             )
@@ -95,12 +97,15 @@ class AuthRepository {
         val id = AuthStorage.getUserId()
         val name = AuthStorage.getUserName()
         val email = AuthStorage.getUserEmail()
+        // val phone = AuthStorage.getUserPhone()
         return if (id > 0 && name != null && email != null) {
+            // AuthUser(id = id, name = name, email = email, phone = phone)
             AuthUser(id = id, name = name, email = email)
         } else {
             null
         }
     }
+
 
     private fun <T> Response<T>.errorMessage(fallback: String?): String {
         if (!fallback.isNullOrBlank()) return fallback

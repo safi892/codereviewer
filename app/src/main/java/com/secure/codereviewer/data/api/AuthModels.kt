@@ -6,6 +6,7 @@ import com.google.gson.annotations.SerializedName
 data class RegisterRequest(
     val name: String,
     val email: String,
+    // val phone: String,                     // <-- ADD: JSON key is "phone" on both sides
     val password: String,
     @SerializedName("confirmPassword")
     val confirmPassword: String
@@ -50,6 +51,7 @@ data class AuthUser(
     val id: Int,
     val name: String,
     val email: String,
+    // val phone: String? = null,             // <-- ADD: nullable so old users deserialize null
     @SerializedName("created_at")
     val createdAt: String? = null
 )

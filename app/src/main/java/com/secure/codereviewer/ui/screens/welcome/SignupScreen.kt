@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.secure.codereviewer.data.repository.AuthRepository
 import kotlinx.coroutines.launch
-
+// import androidx.compose.material.icons.filled.Phone        // <-- ADD
 @Composable
 fun SignupScreen(
     onSignupSuccess: () -> Unit,
@@ -39,6 +39,7 @@ fun SignupScreen(
 ) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    // var phone by remember { mutableStateOf("") }            // <-- ADD
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -151,7 +152,30 @@ fun SignupScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
+
+            /*
             Spacer(modifier = Modifier.height(16.dp))
+            // Phone Field  // <-- ADD
+            OutlinedTextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = { Text("Phone Number") },
+                leadingIcon = {
+                    Icon(Icons.Default.Phone, contentDescription = "Phone")
+                },
+                modifier = Modifier
+                    .fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                ),
+                shape = RoundedCornerShape(12.dp)
+            )
+            */
+
+            Spacer(modifier = Modifier.height(16.dp))
+
 
             // Password Field
             OutlinedTextField(
@@ -210,6 +234,7 @@ fun SignupScreen(
                     onDone = {
                         val cleanName = name.trim()
                         val cleanEmail = email.trim()
+                        // val cleanPhone = phone.trim()                     // <-- ADD
                         errorMessage = validateSignup(cleanName, cleanEmail, password, confirmPassword)
                         if (errorMessage.isEmpty() && !isLoading) {
                             isLoading = true
@@ -226,6 +251,7 @@ fun SignupScreen(
                         }
                     }
                 ),
+
                 shape = RoundedCornerShape(12.dp)
             )
 
@@ -253,6 +279,7 @@ fun SignupScreen(
                 onClick = {
                     val cleanName = name.trim()
                     val cleanEmail = email.trim()
+                    // val cleanPhone = phone.trim()                    // <-- ADD
                     errorMessage = validateSignup(cleanName, cleanEmail, password, confirmPassword)
                     if (errorMessage.isEmpty()) {
                         isLoading = true
@@ -292,6 +319,7 @@ fun SignupScreen(
                 }
             }
 
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Login Link
@@ -318,6 +346,7 @@ fun SignupScreen(
 private fun validateSignup(
     name: String,
     email: String,
+    // phone: String,                                          // <-- ADD
     password: String,
     confirmPassword: String
 ): String {
@@ -325,6 +354,9 @@ private fun validateSignup(
         name.isEmpty() || email.isEmpty() || password.isEmpty() || confirmPassword.isEmpty() -> {
             "Please fill in all fields"
         }
+        // phone.length < 7 -> {                               // <-- ADD
+        //     "Please enter a valid phone number"
+        // }
         password != confirmPassword -> {
             "Passwords do not match"
         }
@@ -341,6 +373,7 @@ private fun validateSignup(
 private suspend fun signupUser(
     name: String,
     email: String,
+    // phone: String,                                        // <-- ADD
     password: String,
     confirmPassword: String,
     authRepository: AuthRepository,

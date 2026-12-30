@@ -137,14 +137,14 @@ fun DashboardScreen(
                         iconBackground = CppThemePrimarySubtle,
                         onClick = onOpenQuizzes
                     )
-                    DashboardLinkCard(
-                        title = "Top Users",
-                        subtitle = "Most active C++ reviewers",
-                        icon = Icons.Default.EmojiEvents,
-                        iconTint = CppThemeWarning,
-                        iconBackground = CppThemeWarningSubtle,
-                        onClick = onOpenTopUsers
-                    )
+//                    DashboardLinkCard(
+//                        title = "Top Users",
+//                        subtitle = "Most active C++ reviewers",
+//                        icon = Icons.Default.EmojiEvents,
+//                        iconTint = CppThemeWarning,
+//                        iconBackground = CppThemeWarningSubtle,
+//                        onClick = onOpenTopUsers
+//                    )
                 }
             }
 

@@ -191,6 +191,7 @@ fun SettingsScreen(
 private fun SettingsProfileHeader() {
     val userName = AuthStorage.getUserName() ?: "User"
     val userEmail = AuthStorage.getUserEmail() ?: "user@example.com"
+    // val userPhone = AuthStorage.getUserPhone() ?: "Not set"
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -228,6 +229,11 @@ private fun SettingsProfileHeader() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Text(
+                //     userPhone,
+                //     style = MaterialTheme.typography.bodySmall,
+                //     color = MaterialTheme.colorScheme.onSurfaceVariant
+                // )
             }
         }
     }
