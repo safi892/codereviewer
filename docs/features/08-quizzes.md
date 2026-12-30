@@ -11,11 +11,15 @@ reports. Deep dive: [../QUIZZES.md](../QUIZZES.md) (backend contract in the back
 - The quiz appears under **Assigned** for each student (and under **Created** for the teacher).
 - **Student** picks the file to submit (SAF), enters the code, and submits. The backend
   compiles it (`g++`/`clang++`), runs the AST rule checks (`quiz_rule_checker`) and the
-  duplication scan (`deduplication_service`), stores one submission per (quiz, student)
-  with an `attempt_count` — only one latest submission per student, updated in place.
+  duplication scan (`deduplication_service`), stores the latest submission per
+  (quiz, student) with an `attempt_count` (updated in place), and appends each accepted
+  attempt to `quiz_submission_history`.
 - Teacher opens **Quiz Report** on a created quiz: counts (assigned/submitted/pending/
   compiled/passing/duplicate) plus one card per student with their code, rule results,
-  duplicate matches, and submission timestamp.
+  duplicate matches, and submission timestamp. Tapping a student card opens the
+  attempt-history dialog (`studentHistory`) with `#N PASS/FAIL` chips, the latest attempt
+  preselected, a fallback to the report row if history fails, and a note when fewer
+  history rows exist than `attempt_count`.
 - All four screens load their own data (`LaunchedEffect` + repository). There is no
   shared ViewModel. `MainApp` flows only `quizId` (`activeQuizId`) — no ViewModel — so it
   is lost on rotation.
@@ -32,12 +36,14 @@ reports. Deep dive: [../QUIZZES.md](../QUIZZES.md) (backend contract in the back
 ## Data & API
 
 - `data/api/QuizModels.kt` — `CreateQuizRequest`, `SubmitQuizRequest`, `QuizSummary`,
-  `QuizDetailResponse`, `QuizSubmissionResult`, `QuizReportResponse`, etc.
+  `QuizDetailResponse`, `QuizSubmissionResult`, `QuizReportResponse`,
+  `QuizSubmissionAttempt`, `QuizSubmissionHistoryResponse`, etc.
 - `data/api/CodeApiService.kt` — `POST quizzes`, `GET quizzes/created`,
   `GET quizzes/assigned`, `GET quizzes/{id}`, `POST quizzes/{id}/submit`,
-  `GET quizzes/{id}/report`.
+  `GET quizzes/{id}/report`, `GET quizzes/{id}/report/{studentId}/history`.
 - `data/repository/QuizRepository.kt` — `createQuiz()`, `created()`, `assigned()`,
-  `detail()`, `submit()`, `report()`. Never caches; every screen refetches on entry.
+  `detail()`, `submit()`, `report()`, `studentHistory()`. Never caches; every screen
+  refetches on entry.
 - Rules (`required_rules`) are the closed set `recursion, no_loops, linked_list, bst,
   array, vector, stack, queue, map` — the same ids the backend checks
   (`SUPPORTED_RULES` in `quiz_rule_checker.py`).

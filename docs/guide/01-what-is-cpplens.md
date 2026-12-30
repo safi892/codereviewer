@@ -52,7 +52,7 @@ The backend’s contract is documented in [../API.md](../API.md), [../AUTH.md](.
 | Remove duplicates across files | Editor → Multi-file dedupe | `POST /deduplicate` |
 | Save favourites | Editor star / Favourites card | Local SQLite (`FavoritesDbHelper`) |
 | Share code with another user | Documentation share icon, Shared with me / Shared by me | `POST /shares`, inbox/sent/stats/history/read/return/delete |
-| Create, submit and grade quizzes | Dashboard → Coding Quizzes | 6 `/quizzes/*` endpoints |
+| Create, submit and grade quizzes | Dashboard → Coding Quizzes | 7 `/quizzes/*` endpoints (incl. per-student attempt history) |
 | Browse past analyses | History tab | `GET /analyze/history` with pagination + local cache |
 | Review/change account, log out | Settings | `POST /auth/logout`, local storage cleared |
 

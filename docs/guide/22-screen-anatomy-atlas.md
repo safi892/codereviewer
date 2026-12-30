@@ -814,7 +814,7 @@ These screens follow the same pattern: local `remember` state + `LaunchedEffect`
 | Send dialog | `ui/screens/share/ShareCodeDialog.kt` | Opened from the Documentation top bar; uses `ShareRepository.recipients()` and `.share()` |
 | Multi-file dedupe | `ui/screens/multifile/MultiFileScreen.kt` | `MultiFileScreen(onBack)` — calls `RetrofitClient.api.deduplicate(...)` directly |
 | Top users | `ui/screens/topusers/TopUsersScreen.kt` | `TopUsersScreen(onBack)` — calls `RetrofitClient.api.getTopUsers(sortBy, limit = 20)` directly; routed but **no live entry point** |
-| Coding quizzes | `ui/screens/quiz/QuizListScreen.kt`, `CreateQuizScreen.kt`, `QuizSubmitScreen.kt`, `QuizReportScreen.kt`, `data/repository/QuizRepository.kt` | `QuizListScreen(onBack, onCreateQuiz, onOpenAssignedQuiz, onOpenQuizReport)`, `QuizSubmitScreen(quizId, onBack)`, `QuizReportScreen(quizId, onBack)` |
+| Coding quizzes | `ui/screens/quiz/QuizListScreen.kt`, `CreateQuizScreen.kt`, `QuizSubmitScreen.kt`, `QuizReportScreen.kt`, `data/repository/QuizRepository.kt` | `QuizListScreen(onBack, onCreateQuiz, onOpenAssignedQuiz, onOpenQuizReport)`, `QuizSubmitScreen(quizId, onBack)`, `QuizReportScreen(quizId, onBack)` — report student cards open an attempt-history dialog via `QuizRepository.studentHistory()` with the latest row as fallback |
 
 Documentation also has a **Share** icon in its top bar that opens `ShareCodeDialog` with the active code. The edit icons/buttons call `onOpenInEditor`.
 

@@ -139,6 +139,7 @@ All **26** methods live in `data/api/CodeApiService.kt`.
 | 24 | `GET` | `quizzes/{id}` | yes | `QuizRepository.detail` |
 | 25 | `POST` | `quizzes/{id}/submit` | yes | `QuizRepository.submit` |
 | 26 | `GET` | `quizzes/{id}/report` | yes | `QuizRepository.report` |
+| 27 | `GET` | `quizzes/{id}/report/{studentId}/history` | yes | `QuizRepository.studentHistory` |
 
 All methods return `retrofit2.Response<T>`, so the client can inspect the HTTP status instead of relying on exceptions for 4xx.
 
@@ -583,6 +584,7 @@ DTOs: `data/api/QuizModels.kt`. Wrapper: `QuizRepository`. Full contract:
 | `GET` | `quizzes/{id}` | — | `QuizDetailResponse(quiz, my_submission)` |
 | `POST` | `quizzes/{id}/submit` | `SubmitQuizRequest(file_name, code)` | `QuizSubmissionResult` |
 | `GET` | `quizzes/{id}/report` | — | `QuizReportResponse` (counts, `submissions`, `pending_students`) |
+| `GET` | `quizzes/{id}/report/{studentId}/history` | — | `QuizSubmissionHistoryResponse(quiz_id, student_id, student_name, attempts)` where each `QuizSubmissionAttempt` has `attempt_number, file_name, code, compiles, compile_error, rules_passed, rules_failed, is_passing, submitted_at` |
 
 Rule ids are a closed set: `recursion, no_loops, linked_list, bst, array, vector,
 stack, queue, map`.

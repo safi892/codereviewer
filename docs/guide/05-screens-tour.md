@@ -297,7 +297,11 @@ pass/fail details, and the current attempt count.
 
 **File (report):** `ui/screens/quiz/QuizReportScreen.kt` — teacher-only; overall
 counts (assigned/submitted/pending/compiled/passing/duplicate) plus one card per student
-with their code, rules, duplicate matches, and submission timestamp.
+with their code, rules, duplicate matches, and submission timestamp. Tapping a student
+card opens the attempt-history dialog (`GET /quizzes/{id}/report/{studentId}/history`):
+chips `#N PASS/FAIL` select an attempt and show its code, compile result and rules;
+if fewer history rows exist than `attempt_count`, a note says earlier attempts predate
+history tracking, and the latest row is used as a fallback if the call fails.
 
 Routes in `MainApp.kt`: `Screen.Quizzes` → `QuizListScreen`, `Screen.CreateQuiz` →
 `CreateQuizScreen`, `Screen.QuizSubmit` → `QuizSubmitScreen(quizId = activeQuizId)`,

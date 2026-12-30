@@ -104,4 +104,4 @@ Chapters 21–24 are reference manuals rather than a linear story. Use them when
 
 ---
 
-*Generated from the source at commit `e8dada9` (branch `main`), with uncommitted work on the per-function reader, splash title, sharing updates/history, favourites, coding quizzes and documentation.*
+*Generated from the source at commit `63c6f83` (branch `main`), covering the per-function reader, splash title, sharing updates/history, favourites, coding quizzes (incl. attempt history) and documentation.*

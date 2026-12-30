@@ -124,6 +124,7 @@ object RetrofitClient {
 | GET | `quizzes/{id}` | — | `QuizDetailResponse` | Quiz + my submission |
 | POST | `quizzes/{id}/submit` | `SubmitQuizRequest` | `QuizSubmissionResult` | Submit a solution |
 | GET | `quizzes/{id}/report` | — | `QuizReportResponse` | Teacher report |
+| GET | `quizzes/{id}/report/{studentId}/history` | — | `QuizSubmissionHistoryResponse` | Teacher: per-student attempt history |
 
 All are `suspend`, so Retrofit runs them off the main thread automatically (on OkHttp’s dispatcher) — but the repositories still wrap them in `withContext(Dispatchers.IO)` for clarity and to include local-side work.
 

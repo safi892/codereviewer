@@ -13,7 +13,7 @@ details see [SHARING.md](SHARING.md), and for quizzes see
 { "status": "ok" }
 ```
 
-## Full endpoint list (26)
+## Full endpoint list (27)
 
 All protected routes send `Authorization: Bearer <session-token>`.
 
@@ -45,6 +45,7 @@ All protected routes send `Authorization: Bearer <session-token>`.
 | 24 | `GET` | `/quizzes/{id}` | Quiz detail + my submission |
 | 25 | `POST` | `/quizzes/{id}/submit` | Submit a C++ solution |
 | 26 | `GET` | `/quizzes/{id}/report` | Teacher report |
+| 27 | `GET` | `/quizzes/{id}/report/{student_id}/history` | Per-student attempt history (teacher only) |
 
 ## Analyze
 

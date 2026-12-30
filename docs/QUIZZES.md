@@ -17,16 +17,19 @@ Android screens: [features/08-quizzes.md](features/08-quizzes.md).
 - A student submits one C++ file per quiz. The backend compiles it with
   `g++`/`clang++`, checks every required rule (tree-sitter AST, no LLM), flags
   duplication across other students' submissions (reuses the deduplication
-  service), and stores one row per `(quiz, student)` with an `attempt_count`.
-  Resubmitting updates the row in place when `allow_resubmit = true`.
+  service), and stores the latest attempt in one row per `(quiz, student)` with
+  an `attempt_count`. Resubmitting updates that row in place when
+  `allow_resubmit = true` and appends an independent snapshot to
+  `quiz_submission_history`.
 - The teacher opens a report: counts (assigned / submitted / pending / compiled /
   passing / duplicate) plus one card per student with code, rule results,
-  duplicate matches and submission timestamp.
+  duplicate matches and submission timestamp. Tapping a card opens the
+  attempt-history dialog (`#N PASS/FAIL` chips, latest preselected).
 - All four Android screens load their own data (`LaunchedEffect` + repository).
   There is no shared ViewModel; `MainApp` keeps only `activeQuizId`, so it is lost
   on rotation.
 
-## 2. API (6 endpoints)
+## 2. API (7 endpoints)
 
 Prefix `/quizzes`. All routes require `Authorization: Bearer <token>`.
 
@@ -38,6 +41,7 @@ Prefix `/quizzes`. All routes require `Authorization: Bearer <token>`.
 | `GET` | `/quizzes/{id}` | Quiz detail + the caller's submission |
 | `POST` | `/quizzes/{id}/submit` | Submit a C++ solution |
 | `GET` | `/quizzes/{id}/report` | Teacher report (teacher only) |
+| `GET` | `/quizzes/{id}/report/{student_id}/history` | Teacher-only attempt history for one student |
 
 ### `POST /quizzes`
 
@@ -76,7 +80,9 @@ Teacher and assigned students can read a quiz; everyone else gets 404. Returns
 ```
 
 `code` must be non-blank (whitespace-only → 422). The submission is evaluated
-(compile check + rule checker) and stored as one row per `(quiz, student)`.
+(compile check + rule checker), the latest attempt is stored in one row per
+`(quiz, student)`, and each accepted attempt is appended to
+`quiz_submission_history` with its `attempt_number`.
 `is_passing = compiles && all rules passed`.
 
 | Status | When |
@@ -117,6 +123,16 @@ Teacher only (teacher_id match, else 404). Response fields:
 }
 ```
 
+### `GET /quizzes/{id}/report/{student_id}/history`
+
+Teacher only (`teacher_id` match and the student must be assigned to the quiz,
+else 404). Returns `{ quiz_id, student_id, student_name, attempts: [...] }`,
+newest first. Each attempt has `attempt_number, file_name, code, compiles,
+compile_error, rules_passed, rules_failed, is_passing, submitted_at`.
+Submissions created before history tracking was enabled fall back to the
+`quiz_submissions` row; the Android dialog shows the latest row as fallback and
+notes when fewer attempts exist than `attempt_count`.
+
 ## 3. Rules (`quiz_rule_checker.py`)
 
 `SUPPORTED_RULES` is a closed set, matched case-insensitively:
@@ -140,13 +156,14 @@ Unknown rules are reported as failed with `Unsupported rule '<rule>'`.
 |---|---|---|
 | `quizzes` | `id`, `teacher_id` | `required_rules_json` is a JSON array |
 | `quiz_assignments` | `(quiz_id, student_id)` composite PK | cascades |
-| `quiz_submissions` | `id`, `UNIQUE(quiz_id, student_id)` | rule JSON columns are text |
+| `quiz_submissions` | `id`, `UNIQUE(quiz_id, student_id)` | rule JSON columns are text; stores the latest attempt |
+| `quiz_submission_history` | `id` | append-only snapshot per attempt (`attempt_number`), drives the teacher's attempt-history dialog |
 
 ## 5. Files (Android side)
 
 | Concern | Android |
 |---|---|
-| Endpoints | `data/api/CodeApiService.kt` (6 quiz methods) |
+| Endpoints | `data/api/CodeApiService.kt` (7 quiz methods) |
 | DTOs | `data/api/QuizModels.kt` |
 | Client calls | `data/repository/QuizRepository.kt` |
 | UI | `ui/screens/quiz/{QuizListScreen,CreateQuizScreen,QuizSubmitScreen,QuizReportScreen}.kt` |
@@ -154,8 +171,9 @@ Unknown rules are reported as failed with `Unsupported rule '<rule>'`.
 
 ## 6. Known limits
 
-- **One submission per (quiz, student)** — latest wins; no version history for
-  quizzes.
+- **One latest row per (quiz, student)** in `quiz_submissions` — the report reads
+  the latest; full attempt history is in `quiz_submission_history`, but attempts
+  made before history tracking existed are reconstructed from the latest row only.
 - **No sandbox** — compiling runs submitted code in the same environment as the
   API (`-w` flags only, timeouts via compile tiers).
 - Teacher self-assignment is filtered out.

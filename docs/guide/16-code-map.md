@@ -27,11 +27,11 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | File | Responsibility | Key symbols / endpoints |
 |---|---|---|
 | `RetrofitClient.kt` | Builds the single OkHttp + Retrofit client | `api`, `authInterceptor`, `logging`, timeouts |
-| `CodeApiService.kt` | Interface of all 26 HTTP calls | `register`, `login`, `getCurrentUser`, `logout`, `analyzeCode`, `validateCode`, `optimizeCode`, `getDefects`, `getHistory`, `deduplicate`, `getTopUsers`, 9 share methods, 6 quiz methods |
+| `CodeApiService.kt` | Interface of all 27 HTTP calls | `register`, `login`, `getCurrentUser`, `logout`, `analyzeCode`, `validateCode`, `optimizeCode`, `getDefects`, `getHistory`, `deduplicate`, `getTopUsers`, 9 share methods, 7 quiz methods |
 | `AnalyzeModels.kt` | Code-analysis DTOs | `AnalyzeRequest/Response`, `CodeValidationRequest/Response`, `SuggestedFix`, `CodeFixEdit`, `OptimizeRequest/Response`, `DefectsRequest/Response`, `DeduplicateRequest/Response`, `TopUsersResponse`, `HistoryEntry`, `HistoryListResponse` |
 | `AuthModels.kt` | Auth DTOs + normalisation helpers | `RegisterRequest`, `LoginRequest`, `AuthResponse.authData()`, `AuthUser`, `CurrentUserResponse`, `ApiErrorResponse` |
 | `ShareModels.kt` | Sharing DTOs | `CreateShareRequest`, `ReturnShareRequest`, `ShareItem`, `ShareListResponse`, `ShareStats`, `SharePersonCount`, `ShareUpdateHistoryResponse` |
-| `QuizModels.kt` | Quiz DTOs | `CreateQuizRequest`, `SubmitQuizRequest`, `QuizSummary`, `QuizDetailResponse`, `QuizSubmissionResult`, `QuizReportResponse` |
+| `QuizModels.kt` | Quiz DTOs | `CreateQuizRequest`, `SubmitQuizRequest`, `QuizSummary`, `QuizDetailResponse`, `QuizSubmissionResult`, `QuizReportResponse`, `QuizSubmissionAttempt`, `QuizSubmissionHistoryResponse` |
 | `FunctionFallback.kt` | Rebuilds functions from Doxygen comments | `deriveFunctionsFromCommentedCode` |
 
 ---
@@ -43,7 +43,7 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | `AuthRepository.kt` | Register/login/logout/current user; saves token; error-body parsing | `register`, `login`, `getCurrentUser`, `logout`, `isLoggedIn`, `getCurrentUserInfo`, `errorMessage` |
 | `CodeRepository.kt` | Analyze/validate/optimize/defects/history; timeout messages; cache write on page 1 | `analyzeCode`, `validateCode`, `optimizeCode`, `getDefects`, `getHistory`, `getLocalHistory` |
 | `ShareRepository.kt` | Sharing calls | `share`, `returnShare`, `recipients`, `inbox`, `sent`, `stats`, `markRead`, `history`, `delete` |
-| `QuizRepository.kt` | Quiz calls | `createQuiz`, `created`, `assigned`, `detail`, `submit`, `report` |
+| `QuizRepository.kt` | Quiz calls | `createQuiz`, `created`, `assigned`, `detail`, `submit`, `report`, `studentHistory` |
 
 ---
 
@@ -67,7 +67,7 @@ Use this chapter as a lookup table: *“which file do I open to change X?”*
 | `quiz/QuizListScreen.kt` | Quiz list (Assigned / Created tabs + create button) | `QuizListScreen` |
 | `quiz/CreateQuizScreen.kt` | Quiz creation form (rules, students, allow-resubmit) | `CreateQuizScreen` |
 | `quiz/QuizSubmitScreen.kt` | Student submission form + results | `QuizSubmitScreen` |
-| `quiz/QuizReportScreen.kt` | Teacher report (counts + per-student rows) | `QuizReportScreen` |
+| `quiz/QuizReportScreen.kt` | Teacher report (counts + per-student rows + attempt-history dialog) | `QuizReportScreen` |
 | `favorites/FavoritesScreen.kt` | Local favourites list | `FavoritesScreen` |
 | `share/SharedScreen.kt` | Shared with me / Shared by me lists | `SharedScreen` |
 | `share/ShareCodeDialog.kt` | Send-code dialog | `ShareCodeDialog` |
