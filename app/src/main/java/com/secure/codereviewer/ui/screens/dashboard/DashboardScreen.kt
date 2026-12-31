@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.secure.codereviewer.AppConfig
 import com.secure.codereviewer.ui.components.*
+import com.secure.codereviewer.ui.screens.Screen
 import com.secure.codereviewer.ui.theme.CppThemePrimary
 import com.secure.codereviewer.ui.theme.CppThemePrimarySubtle
 import com.secure.codereviewer.ui.theme.CppThemeWarning
@@ -37,7 +38,9 @@ fun DashboardScreen(
     onOpenShared: () -> Unit,
     onOpenSentShares: () -> Unit,
     onOpenQuizzes: () -> Unit = {},
-    onOpenTopUsers: () -> Unit = {}
+    onOpenTopUsers: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
+
 ) {
     Scaffold(
         topBar = {
@@ -145,8 +148,18 @@ fun DashboardScreen(
 //                        iconBackground = CppThemeWarningSubtle,
 //                        onClick = onOpenTopUsers
 //                    )
+
+//                    DashboardLinkCard(
+//                        title = "My Notes",
+//                        subtitle = "Notes saved in the database",
+//                        icon = Icons.Default.Edit,
+//                        iconTint = CppThemePrimary,
+//                        iconBackground = CppThemePrimarySubtle,
+//                        onClick = onOpenNotes
+//                    )
                 }
             }
+
 
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SectionTitle("Recent Session")

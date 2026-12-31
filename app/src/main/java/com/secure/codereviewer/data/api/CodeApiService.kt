@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -156,4 +157,27 @@ interface CodeApiService {
         @Path("id") id: Int,
         @Path("studentId") studentId: Int
     ): Response<QuizSubmissionHistoryResponse>
+
+    // --- Notes Endpoints ---
+    @POST("notes")
+    suspend fun createNote(
+        @Body request: CreateNoteRequest
+    ): Response<NoteItem>
+
+    @GET("notes")
+    suspend fun getNotes(
+        @Query("share_id") shareId: Int? = null
+    ): Response<NoteListResponse>
+
+    @PUT("notes/{id}")
+    suspend fun updateNote(
+        @Path("id") id: Int,
+        @Body request: UpdateNoteRequest
+    ): Response<NoteItem>
+
+    @DELETE("notes/{id}")
+    suspend fun deleteNote(
+        @Path("id") id: Int
+    ): Response<ShareActionResponse>
+
 }

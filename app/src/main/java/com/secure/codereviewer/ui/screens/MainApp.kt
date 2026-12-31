@@ -40,6 +40,8 @@ import com.secure.codereviewer.ui.screens.welcome.WelcomeScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.secure.codereviewer.ui.screens.notes.NotesScreen
+
 
 enum class Screen {
     Splash,
@@ -61,7 +63,8 @@ enum class Screen {
     TopUsers,
     Documentation,
     Settings,
-    PrivacyPolicy
+    PrivacyPolicy,
+    Notes
 }
 
 @Composable
@@ -118,6 +121,8 @@ fun CodeReviewerApp() {
                     onStart = { currentScreen = Screen.Login },
                     onLoginClick = { currentScreen = Screen.Login }
                 )
+                Screen.Notes -> NotesScreen(onBack = { currentScreen = Screen.Dashboard })
+
                 Screen.Login -> LoginScreen(
                     onLoginSuccess = { currentScreen = Screen.Dashboard },
                     onSignupClick = { currentScreen = Screen.Signup }
@@ -133,7 +138,8 @@ fun CodeReviewerApp() {
                     onOpenShared = { currentScreen = Screen.Shared },
                     onOpenSentShares = { currentScreen = Screen.SentShares },
                     onOpenQuizzes = { currentScreen = Screen.Quizzes },
-                    onOpenTopUsers = { currentScreen = Screen.TopUsers }
+                    onOpenTopUsers = { currentScreen = Screen.TopUsers },
+                    onOpenNotes = { currentScreen = Screen.Notes }
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->

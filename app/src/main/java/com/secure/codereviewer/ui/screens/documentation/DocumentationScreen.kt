@@ -37,7 +37,7 @@ private const val SHOW_FUNCTIONS_TAB = false
  * and no bottom sheet with the function's code. The code renders exactly like
  * plain monospace text. This is independent of [SHOW_FUNCTIONS_TAB].
  */
-private const val SHOW_CALLABLE_CALLS = true
+private const val SHOW_CALLABLE_CALLS = false
 
 /**
  * DocumentationScreen:
