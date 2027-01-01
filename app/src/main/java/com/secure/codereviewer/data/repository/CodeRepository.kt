@@ -30,14 +30,18 @@ class CodeRepository {
      */
     suspend fun analyzeCode(
         code: String,
-        outputLanguage: String = "english"
+        outputLanguage: String = "english",
+        title: String? = null,
+        parentId: Int? = null
     ): AnalyzeResponse = withContext(Dispatchers.IO) {
         try {
             val response = RetrofitClient.api.analyzeCode(
                 AnalyzeRequest(
                     code = code,
                     output_language = outputLanguage,
-                    source = "android"
+                    source = "android",
+                    title = title,
+                    parent_id = parentId
                 )
             )
             if (response.isSuccessful) {
@@ -76,13 +80,19 @@ class CodeRepository {
      * @param code The recursive C++ code to optimize.
      * @return OptimizeResponse containing the rewritten loop and speedup verification.
      */
-    suspend fun optimizeCode(code: String): OptimizeResponse = withContext(Dispatchers.IO) {
+    suspend fun optimizeCode(
+        code: String,
+        title: String? = null,
+        parentId: Int? = null
+    ): OptimizeResponse = withContext(Dispatchers.IO) {
         try {
             val response = RetrofitClient.api.optimizeCode(
                 OptimizeRequest(
                     code = code,
                     source = "android",
-                    mode = "auto"
+                    mode = "auto",
+                    title = title,
+                    parent_id = parentId
                 )
             )
             if (response.isSuccessful) {

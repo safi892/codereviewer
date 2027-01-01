@@ -64,6 +64,17 @@ interface CodeApiService {
         @Query("offset") offset: Int = 0
     ): Response<HistoryListResponse>
 
+    @GET("analyze/history/{id}/versions")
+    suspend fun getHistoryVersions(
+        @Path("id") id: Int
+    ): Response<HistoryVersionsResponse>
+
+    @GET("analyze/history/diff")
+    suspend fun getHistoryDiff(
+        @Query("old_id") oldId: Int,
+        @Query("new_id") newId: Int
+    ): Response<HistoryDiffResponse>
+
     // 6. Multi-file duplicate detection & removal
     @POST("deduplicate")
     suspend fun deduplicate(
@@ -179,5 +190,11 @@ interface CodeApiService {
     suspend fun deleteNote(
         @Path("id") id: Int
     ): Response<ShareActionResponse>
+
+    // --- Deterministic Structure Breakdown ---
+    @POST("analyze/structure")
+    suspend fun analyzeStructure(
+        @Body request: StructureRequest
+    ): Response<StructureResponse>
 
 }

@@ -55,15 +55,30 @@ fun HistoryScreen(
     var query by remember { mutableStateOf("") }
     val context = LocalContext.current
     var shareTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
+    var versionTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
+
+    // Group rows that belong to the same version chain (root id = parentId ?: id)
+    // so each file appears ONCE showing its latest version.
+    val groupedCounts by remember {
+        derivedStateOf {
+            viewModel.items.groupingBy { it.parentId ?: it.id }.eachCount()
+        }
+    }
 
     // Recomputed only when the query or the list changes, not on every recomposition.
     val filteredItems by remember {
         derivedStateOf {
+            val latestPerFile = viewModel.items
+                .groupBy { it.parentId ?: it.id }
+                .values
+                .map { group -> group.maxWith(compareBy<HistoryUiItem>({ it.version }, { it.id })) }
+                .sortedByDescending { it.id }
+
             val q = query.trim()
             if (q.isBlank()) {
-                viewModel.items
+                latestPerFile
             } else {
-                viewModel.items.filter { item ->
+                latestPerFile.filter { item ->
                     item.title.contains(q, ignoreCase = true) ||
                         item.inputCode.contains(q, ignoreCase = true)
                 }
@@ -242,14 +257,27 @@ fun HistoryScreen(
                         ) { index, historyItem ->
                             val relativeTime = formatRelativeTime(historyItem.createdAtEpochMs)
                             val sourceLabel = historyItem.source?.replaceFirstChar { it.uppercase() } ?: "Android"
+                            val verCount = groupedCounts[historyItem.parentId ?: historyItem.id] ?: 1
+                            val versionLabel = if (verCount > 1) {
+                                "v${historyItem.version} ($verCount versions)"
+                            } else {
+                                "v${historyItem.version}"
+                            }
 
                             AnalysisHistoryItem(
                                 name = historyItem.title,
-                                date = "$sourceLabel · $relativeTime",
+                                date = "$versionLabel · $sourceLabel · $relativeTime",
                                 status = "Verified",
                                 statusColor = CppThemeSuccess,
-                                onClick = { onItemClick(historyItem) },
-                                onShare = { shareTarget = historyItem }
+                                onClick = {
+                                    if (verCount > 1) {
+                                        versionTarget = historyItem
+                                    } else {
+                                        onItemClick(historyItem)
+                                    }
+                                },
+                                onShare = { shareTarget = historyItem },
+                                onVersions = { versionTarget = historyItem }
                             )
 
                             if (index < filteredItems.lastIndex) {
@@ -288,6 +316,38 @@ fun HistoryScreen(
             onSent = { name ->
                 shareTarget = null
                 Toast.makeText(context, "Shared with $name", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    versionTarget?.let { target ->
+        HistoryVersionsDialog(
+            entryId = target.id,
+            title = target.title,
+            onDismiss = { versionTarget = null },
+            onOpenVersion = { entry ->
+                versionTarget = null
+                onItemClick(
+                    HistoryUiItem(
+                        id = entry.id,
+                        title = entry.title?.trim()?.takeIf { it.isNotBlank() } ?: target.title,
+                        version = entry.version,
+                        parentId = entry.parent_id,
+                        createdAtEpochMs = try {
+                            java.time.OffsetDateTime.parse(entry.created_at).toInstant().toEpochMilli()
+                        } catch (_: Exception) {
+                            target.createdAtEpochMs
+                        },
+                        source = entry.source,
+                        inputCode = entry.input_code,
+                        commentedCode = entry.commented_code,
+                        explanation = entry.explanation,
+                        optimizedCode = entry.optimized_code,
+                        optimizationVerified = entry.optimization_verified ?: false,
+                        speedup = entry.speedup ?: 0.0,
+                        optimizationNote = entry.optimization_note
+                    )
+                )
             }
         )
     }

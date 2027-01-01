@@ -18,6 +18,8 @@ import java.time.OffsetDateTime
 data class HistoryUiItem(
     val id: Int,
     val title: String,
+    val version: Int = 1,
+    val parentId: Int? = null,
     val createdAtEpochMs: Long,
     val source: String?,
     val inputCode: String,
@@ -122,6 +124,8 @@ class HistoryViewModel : ViewModel() {
         return HistoryUiItem(
             id = entry.id,
             title = deriveTitle(entry),
+            version = entry.version,
+            parentId = entry.parent_id,
             createdAtEpochMs = parseEpochMs(entry.created_at),
             source = entry.source,
             inputCode = entry.input_code,
@@ -135,6 +139,11 @@ class HistoryViewModel : ViewModel() {
     }
 
     private fun deriveTitle(entry: HistoryEntry): String {
+        val savedTitle = entry.title?.trim()
+        if (!savedTitle.isNullOrBlank()) {
+            return savedTitle
+        }
+
         val firstLine = entry.input_code
             .lineSequence()
             .firstOrNull { it.isNotBlank() }

@@ -40,6 +40,7 @@ fun DashboardScreen(
     onOpenQuizzes: () -> Unit = {},
     onOpenTopUsers: () -> Unit = {},
     onOpenNotes: () -> Unit = {},
+    onOpenMyNew: () -> Unit = {},
 
 ) {
     Scaffold(
@@ -157,6 +158,11 @@ fun DashboardScreen(
 //                        iconBackground = CppThemePrimarySubtle,
 //                        onClick = onOpenNotes
 //                    )
+
+                    Button(onClick = onOpenMyNew) {
+                        Text("Open My New Screen")
+                    }
+
                 }
             }
 

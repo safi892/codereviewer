@@ -28,7 +28,9 @@ import com.secure.codereviewer.ui.theme.*
  * "Functions" is deliberately the last tab, so hiding it does not shift the
  * indices of Overview / Explanation / Code.
  */
-private const val SHOW_FUNCTIONS_TAB = false
+private const val SHOW_EXPLANATION_TAB = false
+private const val SHOW_CODE_TAB = false
+private const val SHOW_FUNCTIONS_TAB = true
 
 /**
  * Set to false to turn off tappable function calls.
@@ -37,7 +39,7 @@ private const val SHOW_FUNCTIONS_TAB = false
  * and no bottom sheet with the function's code. The code renders exactly like
  * plain monospace text. This is independent of [SHOW_FUNCTIONS_TAB].
  */
-private const val SHOW_CALLABLE_CALLS = false
+private const val SHOW_CALLABLE_CALLS = true
 
 /**
  * DocumentationScreen:
@@ -102,11 +104,12 @@ fun DocumentationScreen(
         }
     }
 
-    val tabs = remember(SHOW_FUNCTIONS_TAB) {
+    val tabs = remember(SHOW_EXPLANATION_TAB, SHOW_CODE_TAB, SHOW_FUNCTIONS_TAB) {
         buildList {
             add("Overview")
-            add("Explanation")
-            add("Code")
+            if (SHOW_EXPLANATION_TAB) add("Explanation")
+            if (SHOW_CODE_TAB) add("Code")
+            add("Structure")
             if (SHOW_FUNCTIONS_TAB) add("Functions")
         }
     }
@@ -259,8 +262,8 @@ fun DocumentationScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
             ) {
-                when (selectedTabIndex) {
-                    0 -> OverviewTabView(
+                when (tabs.getOrNull(selectedTabIndex)) {
+                    "Overview" -> OverviewTabView(
                         explanation = explanation,
                         activeCode = activeCode,
                         hasOptimization = hasOptimization,
@@ -277,8 +280,8 @@ fun DocumentationScreen(
                         optimizationNote = optimizationNote,
                         defects = defects
                     )
-                    1 -> ExplanationTabView(explanation = explanation)
-                    2 -> CodeTabView(
+                    "Explanation" -> ExplanationTabView(explanation = explanation)
+                    "Code" -> CodeTabView(
                         code = activeCode,
                         hasOptimization = hasOptimization,
                         optimizationVerified = optimizationVerified,
@@ -290,12 +293,14 @@ fun DocumentationScreen(
                         callableNames = callableNames,
                         onCallClick = { callPopupName = it }
                     )
-                    3 -> if (SHOW_FUNCTIONS_TAB) {
-                        FunctionsTabView(
-                            payload = payload,
-                            onOpenInEditor = onOpenInEditor
-                        )
-                    }
+                    "Structure" -> StructureTabView(
+                        code = activeCode,
+                        onFunctionClick = { callPopupName = it }
+                    )
+                    "Functions" -> FunctionsTabView(
+                        payload = payload,
+                        onOpenInEditor = onOpenInEditor
+                    )
                 }
             }
 

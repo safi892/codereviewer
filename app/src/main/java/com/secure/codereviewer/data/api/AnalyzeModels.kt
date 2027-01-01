@@ -14,7 +14,11 @@ data class AnalyzeRequest(
     @SerializedName("output_language")
     val output_language: String = "english",
     @SerializedName("source")
-    val source: String = "android"
+    val source: String = "android",
+    @SerializedName("title")
+    val title: String? = null,
+    @SerializedName("parent_id")
+    val parent_id: Int? = null
 )
 
 /**
@@ -174,7 +178,11 @@ data class OptimizeRequest(
     @SerializedName("source")
     val source: String = "android",
     @SerializedName("mode")
-    val mode: String = "auto"
+    val mode: String = "auto",
+    @SerializedName("title")
+    val title: String? = null,
+    @SerializedName("parent_id")
+    val parent_id: Int? = null
 )
 
 /** One line the rewrite changed, with a reason from a deterministic check. */
@@ -316,6 +324,12 @@ data class OptimizeResponse(
 data class HistoryEntry(
     @SerializedName("id")
     val id: Int,
+    @SerializedName("title")
+    val title: String? = null,
+    @SerializedName("parent_id")
+    val parent_id: Int? = null,
+    @SerializedName("version")
+    val version: Int = 1,
     @SerializedName("input_code")
     val input_code: String,
     @SerializedName("commented_code")
@@ -334,6 +348,47 @@ data class HistoryEntry(
     val speedup: Double? = null,
     @SerializedName("optimization_note")
     val optimization_note: String? = null
+)
+
+data class HistoryVersionsResponse(
+    @SerializedName("root_id")
+    val root_id: Int,
+    @SerializedName("title")
+    val title: String? = null,
+    @SerializedName("versions")
+    val versions: List<HistoryEntry> = emptyList()
+)
+
+data class HistoryDiffLine(
+    @SerializedName("kind")
+    val kind: String,
+    @SerializedName("text")
+    val text: String
+)
+
+data class HistoryDiffResponse(
+    @SerializedName("old_id")
+    val old_id: Int,
+    @SerializedName("new_id")
+    val new_id: Int,
+    @SerializedName("old_version")
+    val old_version: Int,
+    @SerializedName("new_version")
+    val new_version: Int,
+    @SerializedName("title")
+    val title: String? = null,
+    @SerializedName("added_functions")
+    val added_functions: List<String> = emptyList(),
+    @SerializedName("removed_functions")
+    val removed_functions: List<String> = emptyList(),
+    @SerializedName("modified_functions")
+    val modified_functions: List<String> = emptyList(),
+    @SerializedName("complexity_delta")
+    val complexity_delta: Int = 0,
+    @SerializedName("complexity_increased")
+    val complexity_increased: Boolean = false,
+    @SerializedName("lines")
+    val lines: List<HistoryDiffLine> = emptyList()
 )
 
 /**

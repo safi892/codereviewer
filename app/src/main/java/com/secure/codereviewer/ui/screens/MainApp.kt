@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.secure.codereviewer.ui.screens.notes.NotesScreen
+import com.secure.codereviewer.ui.screens.mynew.MyNewScreen
 
 
 enum class Screen {
@@ -64,7 +65,9 @@ enum class Screen {
     Documentation,
     Settings,
     PrivacyPolicy,
-    Notes
+    Notes,
+    MyNew
+
 }
 
 @Composable
@@ -127,6 +130,10 @@ fun CodeReviewerApp() {
                     onLoginSuccess = { currentScreen = Screen.Dashboard },
                     onSignupClick = { currentScreen = Screen.Signup }
                 )
+                Screen.MyNew -> MyNewScreen(
+                    onBack = { currentScreen = Screen.Dashboard }
+                )
+
                 Screen.Signup -> SignupScreen(
                     onSignupSuccess = { currentScreen = Screen.Dashboard },
                     onLoginClick = { currentScreen = Screen.Login }
@@ -139,7 +146,9 @@ fun CodeReviewerApp() {
                     onOpenSentShares = { currentScreen = Screen.SentShares },
                     onOpenQuizzes = { currentScreen = Screen.Quizzes },
                     onOpenTopUsers = { currentScreen = Screen.TopUsers },
-                    onOpenNotes = { currentScreen = Screen.Notes }
+                    onOpenNotes = { currentScreen = Screen.Notes },
+                    onOpenMyNew = { currentScreen = Screen.MyNew }
+
                 )
                 Screen.History -> HistoryScreen(
                     onItemClick = { historyItem ->

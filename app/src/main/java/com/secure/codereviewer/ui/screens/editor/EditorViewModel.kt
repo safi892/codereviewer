@@ -248,7 +248,10 @@ class EditorViewModel : ViewModel() {
                         isOptimizing = true
                         async {
                             try {
-                                repository.optimizeCode(code)
+                                repository.optimizeCode(
+                                    code = code,
+                                    title = currentFileName.trim().takeIf { it.isNotBlank() }
+                                )
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: Exception) {
@@ -259,7 +262,11 @@ class EditorViewModel : ViewModel() {
                         }
                     } else null
 
-                    val analysis = repository.analyzeCode(code = code, outputLanguage = selectedOutputLanguage)
+                    val analysis = repository.analyzeCode(
+                        code = code,
+                        outputLanguage = selectedOutputLanguage,
+                        title = currentFileName.trim().takeIf { it.isNotBlank() }
+                    )
                     Triple(analysis, optimization?.await(), checked.await())
                 }
 
@@ -301,7 +308,12 @@ class EditorViewModel : ViewModel() {
                 // model call. getDefects never throws, so they cannot fail it.
                 val code = currentContent
                 val (opt, found) = coroutineScope {
-                    val optimized = async { repository.optimizeCode(code) }
+                    val optimized = async {
+                        repository.optimizeCode(
+                            code = code,
+                            title = currentFileName.trim().takeIf { it.isNotBlank() }
+                        )
+                    }
                     val checked = async { repository.getDefects(code) }
                     optimized.await() to checked.await()
                 }

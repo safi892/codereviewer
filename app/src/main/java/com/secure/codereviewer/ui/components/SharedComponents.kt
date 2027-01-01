@@ -311,7 +311,8 @@ fun AnalysisHistoryItem(
     status: String, 
     statusColor: Color,
     onClick: () -> Unit,
-    onShare: (() -> Unit)? = null
+    onShare: (() -> Unit)? = null,
+    onVersions: (() -> Unit)? = null
 ) {
     Surface(
         onClick = onClick,
@@ -370,6 +371,17 @@ fun AnalysisHistoryItem(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
+            if (onVersions != null) {
+                IconButton(onClick = onVersions, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.History,
+                        contentDescription = "Versions & diff",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             if (onShare != null) {
                 IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
                     Icon(

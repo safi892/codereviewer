@@ -95,6 +95,55 @@ fun EditorScreen(
     var showShareDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     var isSendingReturn by remember { mutableStateOf(false) }
+    var pendingTitleAction by remember { mutableStateOf<String?>(null) } // "analyze" or "optimize"
+
+    fun runOptimizeNow() {
+        editorViewModel.optimizeCurrentCode { opt ->
+            if (onOpenDocumentation != null) {
+                onOpenDocumentation(
+                    DocumentationPayload.fromOptimization(
+                        opt,
+                        editorViewModel.currentFileName,
+                        editorViewModel.defects
+                    )
+                )
+            } else {
+                editorViewModel.showResultsSheet = true
+            }
+        }
+    }
+
+    fun runAnalyzeNow() {
+        editorViewModel.analyzeCurrentCode { result, opt ->
+            if (onOpenDocumentation != null) {
+                onOpenDocumentation(
+                    DocumentationPayload.fromAnalysis(
+                        result,
+                        opt,
+                        editorViewModel.currentFileName,
+                        editorViewModel.defects
+                    )
+                )
+            } else {
+                editorViewModel.showResultsSheet = true
+            }
+        }
+    }
+
+    fun handleActionWithTitle(action: String) {
+        editorViewModel.syncFromEditor(editorRef?.text?.toString())
+        val hasOpenedFile = editorViewModel.currentUri != null
+        if (hasOpenedFile) {
+            Toast.makeText(
+                context,
+                "Using file name: ${editorViewModel.currentFileName}",
+                Toast.LENGTH_SHORT
+            ).show()
+            if (action == "optimize") runOptimizeNow() else runAnalyzeNow()
+        } else {
+            pendingTitleAction = action
+        }
+    }
 
     // Typing fires ContentChangeEvent on every keystroke. We only emit a cheap signal here
     // and take ONE text snapshot after the user pauses, instead of copying the whole
@@ -476,22 +525,7 @@ fun EditorScreen(
                     ) {
                         // Optimize Button (direct optimization without full analysis)
                         OutlinedButton(
-                            onClick = {
-                                editorViewModel.syncFromEditor(editorRef?.text?.toString())
-                                editorViewModel.optimizeCurrentCode { opt ->
-                                    if (onOpenDocumentation != null) {
-                                        onOpenDocumentation(
-                                            DocumentationPayload.fromOptimization(
-                                                opt,
-                                                editorViewModel.currentFileName,
-                                                editorViewModel.defects
-                                            )
-                                        )
-                                    } else {
-                                        editorViewModel.showResultsSheet = true
-                                    }
-                                }
-                            },
+                            onClick = { handleActionWithTitle("optimize") },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp),
@@ -537,23 +571,7 @@ fun EditorScreen(
 
                         // Primary Run Analysis Action
                         Button(
-                            onClick = {
-                                editorViewModel.syncFromEditor(editorRef?.text?.toString())
-                                editorViewModel.analyzeCurrentCode { result, opt ->
-                                    if (onOpenDocumentation != null) {
-                                        onOpenDocumentation(
-                                            DocumentationPayload.fromAnalysis(
-                                                result,
-                                                opt,
-                                                editorViewModel.currentFileName,
-                                                editorViewModel.defects
-                                            )
-                                        )
-                                    } else {
-                                        editorViewModel.showResultsSheet = true
-                                    }
-                                }
-                            },
+                            onClick = { handleActionWithTitle("analyze") },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp),
@@ -625,6 +643,60 @@ fun EditorScreen(
             onSent = { name ->
                 showShareDialog = false
                 Toast.makeText(context, "Shared with $name", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    pendingTitleAction?.let { action ->
+        val actionLabel = if (action == "optimize") "Optimize" else "Analyze"
+        val initialTitle = remember(action, editorViewModel.currentFileName) {
+            val current = editorViewModel.currentFileName.trim()
+            if (current == "main.cpp" || current == "pasted-code.cpp") "" else current
+        }
+        var titleInput by remember(action) { mutableStateOf(initialTitle) }
+
+        AlertDialog(
+            onDismissRequest = { pendingTitleAction = null },
+            title = {
+                Text(
+                    text = "Name this code",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Give a name/title before running $actionLabel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CppThemeTextSecondary
+                    )
+                    OutlinedTextField(
+                        value = titleInput,
+                        onValueChange = { titleInput = it },
+                        label = { Text("Code title / file name") },
+                        placeholder = { Text("e.g. sorting.cpp") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = titleInput.isNotBlank(),
+                    onClick = {
+                        editorViewModel.currentFileName = titleInput.trim()
+                        pendingTitleAction = null
+                        if (action == "optimize") runOptimizeNow() else runAnalyzeNow()
+                    }
+                ) {
+                    Text(actionLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingTitleAction = null }) {
+                    Text("Cancel")
+                }
             }
         )
     }
