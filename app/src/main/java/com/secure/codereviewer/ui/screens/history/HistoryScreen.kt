@@ -31,19 +31,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secure.codereviewer.data.HistoryEvents
+import com.secure.codereviewer.data.api.RetrofitClient
 import com.secure.codereviewer.ui.components.AnalysisHistoryItem
 import com.secure.codereviewer.ui.screens.share.ShareCodeDialog
 import com.secure.codereviewer.ui.theme.*
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+
+/** Visibility toggles for HistoryScreen controls. Set any flag to false to hide it. */
+private const val SHOW_SEARCH_BAR = true
+private const val SHOW_SORT_CHIPS = false
+private const val SHOW_FILTER_CHIPS = false
+private const val SHOW_DATE_FILTER_CHIPS = true
+private const val SHOW_EXACT_DATE_TIME = false
+private const val SHOW_VERSIONS_BUTTON = false
+private const val SHOW_SHARE_BUTTON = false
+private const val SHOW_DELETE_BUTTON = true
+private const val SHOW_CLEAR_ALL_BUTTON = true
 
 /**
  * HistoryScreen:
  * A clean, professional log of past code analyses.
  * - Search by title or snippet keyword.
- * - Smooth infinite scroll.
- * - Tabbed modal sheet to inspect explanation and code side-by-side.
- * - Quick copy & editor handoff.
+ * - Sort (Newest, Oldest, A-Z, Z-A, Versions) and filter (All, Optimized, Plain).
+ * - Grouped version chains, share, and delete with confirmation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,10 +64,16 @@ fun HistoryScreen(
 ) {
     val viewModel: HistoryViewModel = viewModel()
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var selectedSort by remember { mutableStateOf("Newest") }
+    var selectedFilter by remember { mutableStateOf("All") }
+    var selectedDateRange by remember { mutableStateOf("All Time") }
     val context = LocalContext.current
     var shareTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
     var versionTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
+    var deleteTarget by remember { mutableStateOf<HistoryUiItem?>(null) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     // Group rows that belong to the same version chain (root id = parentId ?: id)
     // so each file appears ONCE showing its latest version.
@@ -65,23 +83,53 @@ fun HistoryScreen(
         }
     }
 
-    // Recomputed only when the query or the list changes, not on every recomposition.
+    // Recomputed only when query, sort, filter, or list changes.
     val filteredItems by remember {
         derivedStateOf {
             val latestPerFile = viewModel.items
                 .groupBy { it.parentId ?: it.id }
                 .values
                 .map { group -> group.maxWith(compareBy<HistoryUiItem>({ it.version }, { it.id })) }
-                .sortedByDescending { it.id }
+
+            val byFilter = when (selectedFilter) {
+                "Optimized" -> latestPerFile.filter { !it.optimizedCode.isNullOrBlank() }
+                "Plain" -> latestPerFile.filter { it.optimizedCode.isNullOrBlank() }
+                else -> latestPerFile
+            }
+
+            val nowMs = System.currentTimeMillis()
+            val byDate = when (selectedDateRange) {
+                "Today" -> {
+                    val dayMs = 24L * 60L * 60L * 1000L
+                    byFilter.filter { (nowMs - it.createdAtEpochMs) <= dayMs }
+                }
+                "7 Days" -> {
+                    val weekMs = 7L * 24L * 60L * 60L * 1000L
+                    byFilter.filter { (nowMs - it.createdAtEpochMs) <= weekMs }
+                }
+                "30 Days" -> {
+                    val monthMs = 30L * 24L * 60L * 60L * 1000L
+                    byFilter.filter { (nowMs - it.createdAtEpochMs) <= monthMs }
+                }
+                else -> byFilter
+            }
 
             val q = query.trim()
-            if (q.isBlank()) {
-                latestPerFile
+            val byQuery = if (q.isBlank()) {
+                byDate
             } else {
-                latestPerFile.filter { item ->
+                byDate.filter { item ->
                     item.title.contains(q, ignoreCase = true) ||
                         item.inputCode.contains(q, ignoreCase = true)
                 }
+            }
+
+            when (selectedSort) {
+                "Oldest" -> byQuery.sortedBy { it.id }
+                "A-Z" -> byQuery.sortedBy { it.title.lowercase() }
+                "Z-A" -> byQuery.sortedByDescending { it.title.lowercase() }
+                "Versions" -> byQuery.sortedByDescending { groupedCounts[it.parentId ?: it.id] ?: it.version }
+                else -> byQuery.sortedByDescending { it.id }
             }
         }
     }
@@ -117,6 +165,18 @@ fun HistoryScreen(
                     )
                 },
                 actions = {
+                    if (SHOW_CLEAR_ALL_BUTTON && viewModel.items.isNotEmpty()) {
+                        IconButton(
+                            onClick = { showClearAllDialog = true },
+                            enabled = !viewModel.isLoading
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteSweep,
+                                contentDescription = "Clear all history",
+                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { viewModel.refresh() },
                         enabled = !viewModel.isLoading
@@ -142,36 +202,99 @@ fun HistoryScreen(
                 .fillMaxSize()
         ) {
             // Minimalist Search Input
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                placeholder = {
-                    Text(
-                        "Search reports or functions...",
-                        color = CppThemeTextTertiary,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = null,
-                        tint = CppThemeTextSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CppThemeSurface,
-                    unfocusedContainerColor = CppThemeSurface,
-                    focusedBorderColor = CppThemePrimary,
-                    unfocusedBorderColor = CppThemeDivider
-                ),
-                singleLine = true
-            )
+            if (SHOW_SEARCH_BAR) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    placeholder = {
+                        Text(
+                            "Search reports or functions...",
+                            color = CppThemeTextTertiary,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = CppThemeTextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = CppThemeSurface,
+                        unfocusedContainerColor = CppThemeSurface,
+                        focusedBorderColor = CppThemePrimary,
+                        unfocusedBorderColor = CppThemeDivider
+                    ),
+                    singleLine = true
+                )
+            }
+
+            if (SHOW_SORT_CHIPS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Newest", "Oldest", "A-Z", "Z-A", "Versions").forEach { option ->
+                        FilterChip(
+                            selected = selectedSort == option,
+                            onClick = { selectedSort = option },
+                            label = { Text(option, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
+
+            if (SHOW_FILTER_CHIPS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("All", "Optimized", "Plain").forEach { option ->
+                        FilterChip(
+                            selected = selectedFilter == option,
+                            onClick = { selectedFilter = option },
+                            label = { Text(option, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
+
+            if (SHOW_DATE_FILTER_CHIPS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("All Time", "Today", "7 Days", "30 Days").forEach { option ->
+                        FilterChip(
+                            selected = selectedDateRange == option,
+                            onClick = { selectedDateRange = option },
+                            label = { Text(option, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -256,6 +379,12 @@ fun HistoryScreen(
                             contentType = { _, _ -> "history_row" }
                         ) { index, historyItem ->
                             val relativeTime = formatRelativeTime(historyItem.createdAtEpochMs)
+                            val timeDisplay = if (SHOW_EXACT_DATE_TIME) {
+                                val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                                sdf.format(java.util.Date(historyItem.createdAtEpochMs))
+                            } else {
+                                relativeTime
+                            }
                             val sourceLabel = historyItem.source?.replaceFirstChar { it.uppercase() } ?: "Android"
                             val verCount = groupedCounts[historyItem.parentId ?: historyItem.id] ?: 1
                             val versionLabel = if (verCount > 1) {
@@ -266,7 +395,7 @@ fun HistoryScreen(
 
                             AnalysisHistoryItem(
                                 name = historyItem.title,
-                                date = "$versionLabel · $sourceLabel · $relativeTime",
+                                date = "$versionLabel · $sourceLabel · $timeDisplay",
                                 status = "Verified",
                                 statusColor = CppThemeSuccess,
                                 onClick = {
@@ -276,8 +405,9 @@ fun HistoryScreen(
                                         onItemClick(historyItem)
                                     }
                                 },
-                                onShare = { shareTarget = historyItem },
-                                onVersions = { versionTarget = historyItem }
+                                onShare = if (SHOW_SHARE_BUTTON) ({ shareTarget = historyItem }) else null,
+                                onVersions = if (SHOW_VERSIONS_BUTTON) ({ versionTarget = historyItem }) else null,
+                                onDelete = if (SHOW_DELETE_BUTTON) ({ deleteTarget = historyItem }) else null
                             )
 
                             if (index < filteredItems.lastIndex) {
@@ -348,6 +478,68 @@ fun HistoryScreen(
                         optimizationNote = entry.optimization_note
                     )
                 )
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete analysis?") },
+            text = { Text("Remove \"${target.title}\" (v${target.version}) from history?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            val res = RetrofitClient.api.deleteHistoryEntry(target.id)
+                            if (res.isSuccessful) {
+                                Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
+                                viewModel.refresh()
+                            } else {
+                                Toast.makeText(context, "Delete failed (${res.code()})", Toast.LENGTH_SHORT).show()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                        }
+                        deleteTarget = null
+                    }
+                }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            title = { Text("Clear all history?") },
+            text = { Text("This will permanently delete all of your saved analyses and versions.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            val res = RetrofitClient.api.clearHistory()
+                            if (res.isSuccessful) {
+                                Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
+                                viewModel.refresh()
+                            } else {
+                                Toast.makeText(context, "Clear failed (${res.code()})", Toast.LENGTH_SHORT).show()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, e.message ?: "Error", Toast.LENGTH_SHORT).show()
+                        }
+                        showClearAllDialog = false
+                    }
+                }) {
+                    Text("Clear All", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllDialog = false }) { Text("Cancel") }
             }
         )
     }

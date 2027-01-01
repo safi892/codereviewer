@@ -159,9 +159,9 @@ fun DashboardScreen(
 //                        onClick = onOpenNotes
 //                    )
 
-                    Button(onClick = onOpenMyNew) {
-                        Text("Open My New Screen")
-                    }
+//                    Button(onClick = onOpenMyNew) {
+//                        Text("Open My New Screen")
+//                    }
 
                 }
             }

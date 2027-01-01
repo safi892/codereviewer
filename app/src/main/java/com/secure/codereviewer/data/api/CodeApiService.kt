@@ -61,8 +61,21 @@ interface CodeApiService {
     @GET("analyze/history")
     suspend fun getHistory(
         @Query("limit") limit: Int = 20,
-        @Query("offset") offset: Int = 0
+        @Query("offset") offset: Int = 0,
+        @Query("sort_by") sortBy: String = "newest",
+        @Query("q") query: String? = null,
+        @Query("has_optimization") hasOptimization: Boolean? = null,
+        @Query("from_date") fromDate: String? = null,
+        @Query("to_date") toDate: String? = null
     ): Response<HistoryListResponse>
+
+    @DELETE("analyze/history")
+    suspend fun clearHistory(): Response<ShareActionResponse>
+
+    @DELETE("analyze/history/{id}")
+    suspend fun deleteHistoryEntry(
+        @Path("id") id: Int
+    ): Response<ShareActionResponse>
 
     @GET("analyze/history/{id}/versions")
     suspend fun getHistoryVersions(

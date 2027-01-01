@@ -312,7 +312,8 @@ fun AnalysisHistoryItem(
     statusColor: Color,
     onClick: () -> Unit,
     onShare: (() -> Unit)? = null,
-    onVersions: (() -> Unit)? = null
+    onVersions: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     Surface(
         onClick = onClick,
@@ -377,6 +378,17 @@ fun AnalysisHistoryItem(
                         Icons.Default.History,
                         contentDescription = "Versions & diff",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete entry",
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
                         modifier = Modifier.size(18.dp)
                     )
                 }
